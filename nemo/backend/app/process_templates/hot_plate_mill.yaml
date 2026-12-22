@@ -1,0 +1,51 @@
+# Process template: hot plate rolling mill (reheating furnace + reversing mill + finishing).
+# status=hypothesis: every SEU/driver/EnPI below must be validated statistically and with plant engineers.
+id: hot_plate_mill
+version: "0.1"
+status: hypothesis
+name: Hot plate rolling mill
+boundary:
+  gas_meter_scope: plate_mill_only
+  electricity_meter_scope: plate_mill_only
+  confirmed_by: customer
+  confirmed_on: "2026-12-15"
+  consequence: "bills (gas ~100% reheating/heat-treatment furnaces) can be used directly as unit-level data"
+carriers:
+  - {code: natural_gas, native_unit: m3, note: "reference conditions and calorific value are plant parameters (not printed on bill)"}
+  - {code: electricity, native_unit: kWh, note: "also kW demand, kVArh, power factor"}
+  - {code: process_water, native_unit: m3}
+  - {code: compressed_air, native_unit: Nm3}
+  - {code: cutting_gases, native_unit: Nm3, note: "oxygen + LPG/propane for flame cutting, if used"}
+units:
+  - {code: reheating_furnace, area: reheating, carriers: [natural_gas, electricity, process_water]}
+  - {code: descaling, area: rolling, carriers: [electricity, process_water]}
+  - {code: reversing_mill, area: rolling, carriers: [electricity]}
+  - {code: finishing, area: finishing, carriers: [electricity, process_water, cutting_gases]}
+  - {code: heat_treatment, area: finishing, carriers: [natural_gas, electricity], optional: true}
+  - {code: utilities, area: utilities, carriers: [electricity, compressed_air, process_water]}
+seus:
+  - {code: SEU_FURNACE_GAS, unit: reheating_furnace, carrier: natural_gas, why: "burners; holding during mill delays; hot vs cold charging"}
+  - {code: SEU_MILL_DRIVES, unit: reversing_mill, carrier: electricity, why: "main motors; depends on passes, thickness, grade, rolling temperature"}
+  - {code: SEU_DESCALING_PUMPS, unit: descaling, carrier: electricity, why: "high-pressure pumps; running while idle?"}
+  - {code: SEU_HT_FURNACES, unit: heat_treatment, carrier: natural_gas, why: "normalizing/Q&T furnaces, if present"}
+  - {code: SEU_COOLING_UTILITIES, unit: utilities, carrier: electricity, why: "cooling-water pumps, compressors, fans"}
+drivers:
+  - {code: slab_charged_t, unit: t, level: day, source: "L2/production log", type: production}
+  - {code: plate_rolled_t, unit: t, level: day, source: "L2/production log", type: production}
+  - {code: yield_pct, unit: "%", level: day, source: "derived", type: production}
+  - {code: charge_temp_c, unit: degC, level: slab, source: "L2", type: process, note: "hot vs cold charging"}
+  - {code: discharge_temp_c, unit: degC, level: slab, source: "L2/pyrometer", type: process}
+  - {code: furnace_hold_h, unit: h, level: day, source: "L2/operator log", type: time, note: "furnace on, no discharge"}
+  - {code: mill_idle_h, unit: h, level: day, source: "L2/delay log", type: time}
+  - {code: mill_run_h, unit: h, level: day, source: "L2", type: time}
+  - {code: passes_avg, unit: count, level: plate, source: "L2 rolling schedule", type: process}
+  - {code: thickness_mm_avg, unit: mm, level: plate, source: "L2", type: mix}
+  - {code: grade_group_share, unit: "share", level: day, source: "L2", type: mix, note: "e.g. carbon vs HSLA/controlled rolling"}
+  - {code: heat_treated_t, unit: t, level: day, source: "L2", type: production}
+  - {code: ambient_temp_c, unit: degC, level: day, source: "weather", type: weather}
+enpis:
+  - {code: GAS_PER_SLAB_T, carrier: natural_gas, kind: ratio, numerator: gas_m3, denominator: slab_charged_t, unit: "m3/t"}
+  - {code: GAS_MODEL, carrier: natural_gas, kind: model, target: gas_m3, drivers: [slab_charged_t, furnace_hold_h, charge_temp_c, mill_idle_h]}
+  - {code: ELEC_PER_PLATE_T, carrier: electricity, kind: ratio, numerator: electricity_kwh, denominator: plate_rolled_t, unit: "kWh/t"}
+  - {code: ELEC_MODEL, carrier: electricity, kind: model, target: electricity_kwh, drivers: [plate_rolled_t, mill_run_h, passes_avg, thickness_mm_avg]}
+  - {code: IDLE_GAS_SHARE, carrier: natural_gas, kind: ratio, numerator: gas_m3_during_hold, denominator: gas_m3, unit: "share", note: "needs hourly gas"}

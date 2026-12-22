@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>فضای برنامه — پلتفرم انرژی فولاد</title>
+<meta name="claude:search" content="Persian RTL launcher home screen for an industrial energy management platform in a steel plant. Shows today's kWh per tonne versus expected, a value ledger in Rial, and a module grid for daily work, data, analysis and ISO 50001. Looks like an enterprise app home or dashboard launcher.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#eef0f2;--surface:#fff;--ink:#1b2430;--mute:#5c6876;--line:#d5dae0;
+  --steel:#2f4a63;--heat:#d9631e;--ok:#12805c;--warn:#b7791f;--lock:#9aa4af;
+  --heat-soft:#fbe6d8;--ok-soft:#dcf2e9;--steel-soft:#e1e8ef;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12171d;--surface:#1b232c;--ink:#e8edf2;--mute:#97a3b0;--line:#2c3743;
+  --steel:#8fb2d1;--heat:#f08a4b;--ok:#4fcf9f;--warn:#e0b04f;--lock:#6b7683;
+  --heat-soft:#3a2417;--ok-soft:#173528;--steel-soft:#24303c;color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#12171d;--surface:#1b232c;--ink:#e8edf2;--mute:#97a3b0;--line:#2c3743;
+  --steel:#8fb2d1;--heat:#f08a4b;--ok:#4fcf9f;--warn:#e0b04f;--lock:#6b7683;
+  --heat-soft:#3a2417;--ok-soft:#173528;--steel-soft:#24303c;color-scheme:dark;}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif;line-height:1.7;font-size:15px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px 40px}
+header{display:flex;align-items:center;gap:12px;padding:14px 0;flex-wrap:wrap}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--steel);color:var(--surface);display:grid;place-items:center;font-weight:800;font-size:17px}
+.brand{flex:1;min-width:150px}
+.brand b{display:block;font-size:16px;line-height:1.3}
+.brand span{font-size:12.5px;color:var(--mute)}
+select,input,button{font:inherit;color:inherit}
+select,.search{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.date{font-size:13px;color:var(--mute)}
+.hero{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:18px;grid-template-columns:1.2fr 1fr}
+@media (max-width:720px){.hero{grid-template-columns:1fr}}
+.hero h1{margin:0 0 2px;font-size:14px;font-weight:600;color:var(--mute)}
+.big{font-size:44px;font-weight:800;line-height:1.15}
+.big small{font-size:15px;font-weight:400;color:var(--mute);margin-inline-start:6px}
+.bar{position:relative;height:12px;border-radius:6px;background:var(--steel-soft);margin:14px 0 6px}
+.bar i{position:absolute;inset-block:0;inset-inline-start:0;border-radius:6px;background:var(--heat)}
+.bar u{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}
+.legend{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mute)}
+.delta{display:inline-block;margin-top:8px;padding:2px 10px;border-radius:99px;background:var(--heat-soft);color:var(--heat);font-weight:600;font-size:13px}
+.ledger h2{margin:0 0 8px;font-size:14px;color:var(--mute);font-weight:600}
+.ledger dl{margin:0;display:grid;gap:6px}
+.ledger div{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px dashed var(--line);padding-bottom:4px}
+.ledger dt{font-size:13.5px}.ledger dd{margin:0;font-weight:700}
+.note{font-size:12px;color:var(--mute);margin-top:8px}
+.tools{display:flex;gap:10px;margin:22px 0 4px;align-items:center}
+.search{flex:1}
+.group{margin-top:22px}
+.group h2{font-size:15px;margin:0 0 4px}
+.group p{margin:0 0 10px;font-size:13px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.mod{all:unset;box-sizing:border-box;cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.mod:hover{border-color:var(--steel)}
+.mod:focus-visible,select:focus-visible,.search:focus-visible,.theme:focus-visible{outline:3px solid var(--heat);outline-offset:2px}
+.ic{flex:none;width:36px;height:36px;border-radius:9px;background:var(--steel-soft);color:var(--steel);display:grid;place-items:center;font-size:18px}
+.mod b{display:block;font-size:14.5px;line-height:1.4}
+.mod span.d{display:block;font-size:12.5px;color:var(--mute);line-height:1.5}
+.tag{display:inline-block;margin-top:4px;font-size:11.5px;padding:0 8px;border-radius:99px;border:1px solid var(--line);color:var(--mute)}
+.tag.on{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.tag.new{background:var(--heat-soft);color:var(--heat);border-color:transparent}
+.mod.locked{opacity:.65}.mod.locked .ic{color:var(--lock)}
+.sheet{position:fixed;inset-inline:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -8px 30px rgba(0,0,0,.18);padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));transform:translateY(110%);transition:transform .2s;z-index:20}
+.sheet.open{transform:none}
+.sheet .in{max-width:1040px;margin:0 auto}
+.sheet h3{margin:0 0 4px}
+.sheet dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:10px 0;font-size:13.5px}
+.sheet dt{color:var(--mute)}.sheet dd{margin:0}
+.btns{display:flex;gap:8px;margin-top:10px}
+.btn{border:1px solid var(--line);border-radius:8px;padding:6px 14px;background:var(--surface);cursor:pointer}
+.btn.p{background:var(--steel);color:var(--surface);border-color:var(--steel)}
+.btn:focus-visible{outline:3px solid var(--heat);outline-offset:2px}
+.theme{border:1px solid var(--line);background:var(--surface);border-radius:8px;width:36px;height:34px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.sheet{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo" aria-hidden="true">E</div>
+  <div class="brand"><b>پلتفرم انرژی فولاد</b><span>فضای برنامه</span></div>
+  <label class="sr" style="display:contents">
+    <select id="unit" aria-label="واحد">
+      <option>کارخانه‌ی نمونه ← کوره قوس EAF-1</option>
+      <option>کارخانه‌ی نمونه ← نورد ۱</option>
+    </select>
+  </label>
+  <span class="date" id="date"></span>
+  <button class="theme" id="theme" aria-label="تغییر پوسته">◐</button>
+</header>
+
+<section class="hero" aria-label="خلاصه‌ی امروز">
+  <div>
+    <h1>شدت مصرف برق، شیفت جاری</h1>
+    <div class="big" id="kpi">۴۱۲<small>kWh/t</small></div>
+    <div class="bar" aria-hidden="true"><i id="fill" style="width:62%"></i><u id="exp" style="inset-inline-start:56%"></u></div>
+    <div class="legend"><span>۳۰۰</span><span>مورد انتظار (مدل): <b id="expv">۳۹۸</b></span><span>۵۰۰</span></div>
+    <span class="delta" id="delta">+۱۴ kWh/t بالاتر از مدل ≈ ۱۸٫۴ میلیون ریال در این شیفت</span>
+  </div>
+  <div class="ledger">
+    <h2>دفتر ارزش (ریال در ماه)</h2>
+    <dl>
+      <div><dt>شناسایی‌شده</dt><dd>۴٫۲ میلیارد</dd></div>
+      <div><dt>تأییدشده</dt><dd>۱٫۸ میلیارد</dd></div>
+      <div><dt>تحقق‌یافته (M&amp;V)</dt><dd>۰</dd></div>
+    </dl>
+    <p class="note">همه‌ی اعداد این صفحه داده‌ی نمونه‌اند. نرخ تعرفه و ارز در تنظیمات قابل ویرایش خواهد بود.</p>
+  </div>
+</section>
+
+<div class="tools">
+  <input class="search" id="q" type="search" placeholder="جستجوی ماژول…" aria-label="جستجوی ماژول">
+</div>
+<div id="groups"></div>
+</div>
+
+<aside class="sheet" id="sheet" aria-live="polite">
+  <div class="in">
+    <h3 id="sh-t"></h3>
+    <div id="sh-d" style="color:var(--mute);font-size:14px"></div>
+    <dl><dt>کاربر اصلی</dt><dd id="sh-u"></dd><dt>تصمیمی که پشتیبانی می‌کند</dt><dd id="sh-dec"></dd><dt>مرحله</dt><dd id="sh-p"></dd></dl>
+    <div class="btns"><button class="btn p" id="sh-open">باز کردن</button><button class="btn" id="sh-close">بستن</button></div>
+  </div>
+</aside>
+
+<script>
+var MODS=[
+ {g:"کار روزانه",gd:"چیزی که هر شیفت باز می‌شود",items:[
+  {i:"⚡",t:"داشبورد انرژی",d:"مصرف لحظه‌ای، روزانه و به‌ازای هر تن",s:"on",p:"ماه ۳",u:"مدیر انرژی، اپراتور",dec:"آیا امروز از مدل انتظار بیشتر مصرف کرده‌ایم؟"},
+  {i:"🔔",t:"هشدارهای انحراف",d:"CUSUM و حد کنترل با برآورد هزینه",s:"stub",p:"ماه ۴",u:"مدیر انرژی",dec:"کدام انحراف الان باید بررسی شود؟"},
+  {i:"📋",t:"گزارش شیفت و ماه",d:"گزارش مدیریتی خودکار",s:"stub",p:"ماه ۴",u:"مدیر تولید",dec:"این ماه چقدر ریال صرفه‌جویی یا هدررفت داشتیم؟"}]},
+ {g:"داده",gd:"بدون داده‌ی قابل‌اعتماد، تحلیل بی‌معنی است",items:[
+  {i:"📥",t:"ورود داده",d:"اکسل، Modbus، OPC UA با نگاشت ستون و اعتبارسنجی",s:"on",p:"ماه ۲",u:"مهندس کارخانه",dec:"چه داده‌ای رسیده و چه چیزی کم است؟"},
+  {i:"🧾",t:"ارزیابی قبض",d:"آپلود قبض برق، گاز و آب، استخراج، اعتبارسنجی و توصیه",s:"new",p:"ماه ۱ تا ۲",u:"مدیر انرژی، مالی",dec:"کدام بخش قبض جریمه یا فرصت صرفه‌جویی دارد؟"},
+  {i:"🩺",t:"سلامت داده",d:"داده‌ی گم‌شده، کنتور جایگزین‌شده، پرش",s:"on",p:"ماه ۲",u:"مهندس کارخانه",dec:"به کدام عدد می‌توان اعتماد کرد؟"},
+  {i:"🏭",t:"تولید و بچ‌ها",d:"تناژ، ذوب‌ها، ترکیب شارژ، توقف‌ها",s:"on",p:"ماه ۲",u:"مدیر تولید",dec:"مصرف را نسبت به چه تولیدی بسنجیم؟"}]},
+ {g:"تحلیل",gd:"خط مبنا، شاخص‌ها و صرفه‌جویی واقعی",items:[
+  {i:"📈",t:"خط مبنا و EnPI",d:"رگرسیون، R²، CV(RMSE)، نسخه‌بندی",s:"on",p:"ماه ۳",u:"مهندس انرژی",dec:"مدل قابل اتکا هست؟"},
+  {i:"💡",t:"فرصت‌ها و اقدام‌ها",d:"ثبت فرصت، برنامه‌ی اقدام، دفتر ارزش",s:"stub",p:"ماه ۴",u:"مدیر انرژی",dec:"روی کدام فرصت سرمایه‌گذاری کنیم؟"},
+  {i:"✅",t:"راستی‌آزمایی M&V",d:"صرفه‌جویی با بازه‌ی عدم قطعیت",s:"stub",p:"ماه ۵",u:"مدیر انرژی، حسابرس",dec:"صرفه‌جویی واقعاً رخ داده است؟"}]},
+ {g:"سیستم مدیریت انرژی ISO 50001",gd:"بعد از قابل‌اعتماد شدن داده‌ها فعال می‌شود",items:[
+  {i:"🔍",t:"بازنگری انرژی و SEU",d:"فهرست مصرف‌کننده‌های عمده",s:"locked",p:"از ماه ۳",u:"مدیر انرژی",dec:"کدام مصرف‌کننده‌ها عمده‌اند؟"},
+  {i:"📑",t:"مدیریت اسناد",d:"نسخه، تأیید، بازنگری دوره‌ای",s:"locked",p:"ماه ۵",u:"مسئول سیستم",dec:"کدام سند معتبر است؟"},
+  {i:"🧪",t:"ممیزی داخلی",d:"چک‌لیست، یافته‌ها، شواهد",s:"locked",p:"ماه ۵",u:"ممیز",dec:"کدام بند شواهد ندارد؟"},
+  {i:"🏛️",t:"بازنگری مدیریت",d:"بسته‌ی خودکار ورودی‌ها",s:"locked",p:"ماه ۵ تا ۶",u:"مدیرعامل",dec:"چه تصمیمی برای سال بعد؟"}]}
+];
+var LBL={on:["فعال","on"],new:["جدید","new"],stub:["اسکلت","" ],locked:["قفل تا فاز بعد",""]};
+var cur=null;
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function render(f){
+  var h="",any=false;
+  MODS.forEach(function(g,gi){
+    var its=g.items.filter(function(m){return !f||(m.t+m.d).indexOf(f)>-1});
+    if(!its.length)return; any=true;
+    h+='<section class="group"><h2>'+esc(g.g)+'</h2><p>'+esc(g.gd)+'</p><div class="grid">';
+    its.forEach(function(m){
+      var k=g.items.indexOf(m);
+      h+='<button class="mod'+(m.s==="locked"?" locked":"")+'" data-g="'+gi+'" data-k="'+k+'"><span class="ic" aria-hidden="true">'+m.i+'</span><span><b>'+esc(m.t)+'</b><span class="d">'+esc(m.d)+'</span><span class="tag '+LBL[m.s][1]+'">'+LBL[m.s][0]+' · '+esc(m.p)+'</span></span></button>';
+    });
+    h+='</div></section>';
+  });
+  document.getElementById("groups").innerHTML=any?h:'<p class="note">ماژولی پیدا نشد. عبارت دیگری را امتحان کنید.</p>';
+}
+function openSheet(m){
+  cur=m;
+  document.getElementById("sh-t").textContent=m.t;
+  document.getElementById("sh-d").textContent=m.d;
+  document.getElementById("sh-u").textContent=m.u;
+  document.getElementById("sh-dec").textContent=m.dec;
+  document.getElementById("sh-p").textContent=m.p+(m.s==="locked"?" (فعلاً قفل: اول داده‌ی قابل‌اعتماد)":m.s==="stub"?" (اسکلت: فقط اسکیما و جای‌نگهدار)":"");
+  var b=document.getElementById("sh-open");b.disabled=m.s==="locked";b.style.opacity=m.s==="locked"?.5:1;
+  document.getElementById("sheet").classList.add("open");
+}
+document.getElementById("groups").addEventListener("click",function(e){
+  var b=e.target.closest(".mod");if(!b)return;
+  openSheet(MODS[+b.dataset.g].items[+b.dataset.k]);
+});
+document.getElementById("sh-close").onclick=function(){document.getElementById("sheet").classList.remove("open")};
+document.getElementById("sh-open").onclick=function(){
+  if(!cur||cur.s==="locked")return;
+  document.getElementById("sh-d").textContent="«"+cur.t+"» در گام بعدی ساخته می‌شود. این دکمه فعلاً فقط مسیر را نشان می‌دهد.";
+};
+document.getElementById("q").addEventListener("input",function(e){render(e.target.value.trim())});
+document.addEventListener("keydown",function(e){if(e.key==="Escape")document.getElementById("sheet").classList.remove("open")});
+document.getElementById("theme").onclick=function(){
+  var r=document.documentElement,dark=r.getAttribute("data-theme")==="dark"||(r.getAttribute("data-theme")!=="light"&&matchMedia("(prefers-color-scheme:dark)").matches);
+  r.setAttribute("data-theme",dark?"light":"dark");
+};
+try{document.getElementById("date").textContent=new Intl.DateTimeFormat("fa-IR-u-ca-persian",{weekday:"long",year:"numeric",month:"long",day:"numeric"}).format(new Date())}catch(e){}
+render("");
+</script>
+</body>
+</html>

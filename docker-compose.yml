@@ -1,0 +1,26 @@
+# On-prem / air-gapped friendly stack: PostgreSQL + Nemo backend. Put a TLS reverse proxy in front for production.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: nemo
+      POSTGRES_PASSWORD: ${NEMO_DB_PASSWORD:?set NEMO_DB_PASSWORD in .env}
+      POSTGRES_DB: nemo
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nemo"]
+      interval: 5s
+      retries: 10
+  backend:
+    build: ./backend
+    environment:
+      EMP_DATABASE_URL: postgresql+psycopg://nemo:${NEMO_DB_PASSWORD}@db:5432/nemo
+      EMP_STORAGE_DIR: /srv/storage
+      EMP_LOG_LEVEL: INFO
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["8000:8000"]
+    volumes: [storage:/srv/storage]
+volumes:
+  dbdata:
+  storage:

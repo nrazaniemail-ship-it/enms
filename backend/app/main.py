@@ -1,12 +1,20 @@
 from fastapi import FastAPI
 
-from app.api import bills
+from app import __version__
+from app.api import bills, enpi
+from app.auth.api import router as auth_router
+from app.projects.api import router as projects_router
+from app.auth.users import router as users_router
 from app.config import get_settings
 from app.logging_setup import setup_logging
 
 setup_logging(get_settings().log_level)
-app = FastAPI(title="Nemo — Energy Management Platform", version="0.1.0")
+app = FastAPI(title="Nemo — Energy Management Platform", version=__version__)
+app.include_router(auth_router)
+app.include_router(users_router)
+app.include_router(projects_router)
 app.include_router(bills.router)
+app.include_router(enpi.router)
 
 
 @app.get("/health")

@@ -1,0 +1,89 @@
+# ISO 50006:2023 operational implementation plan for Nemo (clause structure verified against published tables of contents).
+# Mapping to ISO 50001 phases (backend/app/enms/phases.yaml): E0-E2 ~ P0-P1 (4.x, 6.3, 6.6); E3-E5 ~ P2 (6.4, 6.5); E6-E7 ~ P3-P4 (9.1.1, 10).
+version: "0.1"
+standard: "ISO 50006:2023 (Edition 2, 2023-05)"
+phases:
+  - id: E0
+    name_fa: "کاربران، تصمیم‌ها و مرز شاخص"
+    weeks: [1, 2]
+    clauses: ["3", "4", "5.1", "5.2", "5.3"]
+    platform: [glossary, enpi_user_need, energy_boundary, initial_performance_summary]
+    evidence: [user_decision_matrix, boundary_definitions, initial_energy_performance_summary]
+    exit_gate:
+      - "هر نقش کاربر (اپراتور، مدیر انرژی، مدیر تولید، مدیرعامل، ممیز) دست‌کم یک تصمیم نام‌برده دارد"
+      - "مرز هر شاخص مشخص و امضا شده است (گاز و برق نورد ورق)"
+      - ">= 12 ماه قبض به‌عنوان اطلاعات اولیه‌ی عملکرد بارگذاری و اعتبارسنجی شده است"
+    economic_hook: "هزینه‌ی ماهانه‌ی هر مرز و هر حامل از قبض‌ها"
+  - id: E1
+    name_fa: "جریان انرژی و متغیرها"
+    weeks: [2, 3]
+    clauses: ["5.4", "5.5"]
+    platform: [energy_flow_table, variable_definition]
+    evidence: [energy_flow_by_carrier, variables_register_with_hypotheses]
+    exit_gate:
+      - "جریان انرژی هر مرز به تفکیک حامل و سهم آن مشخص است و با قبض‌ها تطبیق دارد"
+      - "متغیرهای مرتبط و عوامل ایستا ثبت شده‌اند؛ همه فرضیه‌اند تا با آمار تأیید شوند"
+      - "منبع داده و مالک هر متغیر مشخص است"
+    economic_hook: "سهم هزینه‌ی هر جریان انرژی؛ جریانی که داده ندارد فهرست می‌شود"
+  - id: E2
+    name_fa: "جمع‌آوری و کیفیت داده"
+    weeks: [3, 5]
+    clauses: ["5.6"]
+    platform: [quality_assess, data_quality_result, excel_templates, data_collection_plan]
+    evidence: [data_collection_plan, data_quality_reports]
+    exit_gate:
+      - "کامل‌بودن داده‌ی هدف و متغیرها >= 95٪ برای بازه‌ی مبنا"
+      - "داده‌ی روزانه‌ی تولید و انرژی برای >= 8 هفته (ترجیحاً 12 ماه) در دسترس است"
+      - "تطبیق مجموع کنتور با قبض در حد توافق‌شده (هدف 2 تا 3٪)"
+    economic_hook: "ریسک مدل غلط: عدد غلط شاخص پایلوت را بی‌اعتبار می‌کند"
+  - id: E3
+    name_fa: "تعیین EnPIها"
+    weeks: [5, 6]
+    clauses: ["6"]
+    platform: [enpi_definition, expression_catalog]
+    evidence: [enpi_catalog]
+    exit_gate:
+      - "هر EnPI نوع بیان (مقدار، نسبت، مدل آماری یا مهندسی)، مرز، واحد و کاربر دارد"
+      - "برای هر حامل هم شاخص نسبتی (ارتباطات) و هم مدلی (تصمیم‌گیری) تعریف شده است"
+    economic_hook: "هر شاخص به ریال در ماه ترجمه می‌شود"
+  - id: E4
+    name_fa: "خط مبنا"
+    weeks: [6, 8]
+    clauses: ["7"]
+    platform: [fit_baseline, check_acceptance, validate_holdout, energy_baseline, approval_workflow]
+    evidence: [baseline_report, model_validation_record, baseline_approval]
+    exit_gate:
+      - "دوره‌ی مبنا نماینده‌ی شرایط عملیاتی است و دلیل انتخاب ثبت شده"
+      - "مدل طبق سیاست پذیرش (R2 تعدیل‌شده، CV(RMSE)، p-value، VIF، دوربین-واتسون) پذیرفته و با داده‌ی بیرونی اعتبارسنجی شده"
+      - "خط مبنا توسط مهندسان کارخانه تأیید و نسخه‌گذاری شده است"
+    economic_hook: "سقف خطای مدل به ریال: بازه‌ی عدم قطعیت پیش‌بینی"
+  - id: E5
+    name_fa: "نرمال‌سازی"
+    weeks: [8, 9]
+    clauses: ["8"]
+    platform: [normalized_energy, performance_change, normalization_log]
+    evidence: [normalization_procedure, reference_conditions]
+    exit_gate:
+      - "شرایط مرجع هر EnPI ثبت شده و مراحل نرمال‌سازی مستند است"
+      - "هویت نرمال‌سازی (شرایط واقعی = مرجع ⇒ مقدار بدون تغییر) و حساسیت به هر متغیر تست شده است"
+    economic_hook: "مقایسه‌ی عادلانه‌ی ماه‌ها: صرفه‌جویی واقعی از اثر تولید و ترکیب جدا می‌شود"
+  - id: E6
+    name_fa: "نگهداری و کنترل تغییر"
+    weeks: [9, 10]
+    clauses: ["9"]
+    platform: [non_routine_event, apply_events, rebaseline_triggers, baseline_versioning]
+    evidence: [non_routine_event_register, rebaseline_procedure]
+    exit_gate:
+      - "محرک‌های بازنگری خط مبنا (تغییر تجهیز، محصول، خطا، تغییر مرز) تعریف شده‌اند"
+      - "رویدادهای غیرمعمول فقط با تأیید اعمال می‌شوند و رد حسابرسی دارند"
+    economic_hook: "جلوگیری از ادعای صرفه‌جویی کاذب بعد از تغییر شرایط"
+  - id: E7
+    name_fa: "پایش، گزارش و اثبات بهبود"
+    weeks: [10, 12]
+    clauses: ["10"]
+    platform: [enpi_value, role_reports, aggregated_reporting, improvement_statement]
+    evidence: [monthly_enpi_report_per_role, improvement_statement_with_interval]
+    exit_gate:
+      - "گزارش ماهانه‌ی EnPI برای هر نقش با مقدار مورد انتظار، واقعی و بازه تولید می‌شود"
+      - "بیانیه‌ی بهبود عملکرد انرژی با بازه‌ی عدم قطعیت و مرز مشخص است (پیوند به ISO 50015 و 50047)"
+    economic_hook: "ریال در ماه صرفه‌جویی تأییدشده با بازه، نه یک عدد دقیق‌نما"

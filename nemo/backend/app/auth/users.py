@@ -1,0 +1,90 @@
+"""Tenant admin: manage members of the admin's own organisation. The tenant is never client-supplied."""
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.auth.core import READ, Ctx, admin, hasher
+from app.auth.models import AuthSession, Membership, SecurityEvent, User, utcnow
+from app.db import get_session
+
+router = APIRouter(prefix="/v1/users", tags=["users"])
+
+
+class NewUser(BaseModel):
+    username: str = Field(pattern=r"^[A-Za-z0-9._-]{3,64}$")
+    password: str = Field(min_length=12, max_length=256)
+    role: str
+
+
+class Patch(BaseModel):
+    role: str | None = None
+    is_active: bool | None = None
+
+
+def _check_role(role: str | None):
+    if role is not None and role not in READ:
+        raise HTTPException(422, f"role must be one of {sorted(READ)}")
+
+
+def _log(db, request, ctx, kind, target):
+    db.add(SecurityEvent(kind=kind, user_id=target, actor_id=ctx.user.id,
+                         ip=request.client.host if request.client else None))
+
+
+def _out(u: User, m: Membership):
+    return {"id": u.id, "username": u.username, "role": m.role, "is_active": u.is_active}
+
+
+def _member(db, ctx, user_id):
+    row = db.execute(select(User, Membership).join(Membership, Membership.user_id == User.id).where(
+        User.id == user_id, Membership.tenant_id == ctx.session.tenant_id)).first()
+    if row is None:
+        raise HTTPException(404, "not found")  # also for other tenants' users
+    return row
+
+
+@router.get("")
+def list_users(ctx: Ctx = Depends(admin), db: Session = Depends(get_session)):
+    rows = db.execute(select(User, Membership).join(Membership, Membership.user_id == User.id).where(
+        Membership.tenant_id == ctx.session.tenant_id).order_by(User.username)).all()
+    return [_out(u, m) for u, m in rows]
+
+
+@router.post("", status_code=201)
+def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(admin), db: Session = Depends(get_session)):
+    _check_role(body.role)
+    try:
+        u = User(username=body.username.lower(), password_hash=hasher.hash(body.password))
+        db.add(u)
+        db.flush()
+        m = Membership(user_id=u.id, tenant_id=ctx.session.tenant_id, role=body.role)
+        db.add(m)
+        _log(db, request, ctx, "user_created", u.id)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "username unavailable")  # does not reveal which tenant owns it
+    return _out(u, m)
+
+
+@router.patch("/{user_id}")
+def update_user(user_id: int, body: Patch, request: Request, ctx: Ctx = Depends(admin),
+                db: Session = Depends(get_session)):
+    _check_role(body.role)
+    u, m = _member(db, ctx, user_id)
+    if u.id == ctx.user.id and (body.is_active is False or (body.role and body.role != "admin")):
+        raise HTTPException(409, "you cannot lock yourself out")
+    if body.role:
+        m.role = body.role
+    if body.is_active is not None:
+        u.is_active = body.is_active
+    if body.role or body.is_active is False:  # sessions must not outlive the privilege that created them
+        db.execute(update(AuthSession).where(AuthSession.user_id == u.id, AuthSession.revoked_at.is_(None))
+                   .values(revoked_at=utcnow()))
+    _log(db, request, ctx, "user_updated", u.id)
+    db.commit()
+    return _out(u, m)

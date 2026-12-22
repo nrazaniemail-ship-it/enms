@@ -2,10 +2,11 @@ import hashlib
 import logging
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Header, HTTPException, UploadFile
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, UploadFile
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.auth.core import reader, tenant
 from app.config import get_settings
 from app.db import get_session
 from app.models import (Bill, BillDocument, BillLine, BillRecommendation, BillValidationResult,
@@ -18,16 +19,14 @@ log = logging.getLogger("bills")
 router = APIRouter(prefix="/v1/bills", tags=["bills"])
 
 
-def tenant(x_tenant_id: int = Header(...)) -> int:
-    """Placeholder until real auth/RLS: tenant comes from a header."""
-    return x_tenant_id
-
-
 @router.post("/documents")
 async def upload_document(file: UploadFile, tenant_id: int = Depends(tenant),
                           db: Session = Depends(get_session)):
     """Idempotent upload: same file bytes for the same tenant return the existing record."""
-    data = await file.read()
+    limit = get_settings().max_upload_mb * 1024 * 1024
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(413, "file too large")
     sha = hashlib.sha256(data).hexdigest()
     existing = db.scalar(select(BillDocument).where(BillDocument.tenant_id == tenant_id,
                                                     BillDocument.file_sha256 == sha))
@@ -53,6 +52,10 @@ def create_bill(body: BillIn, tenant_id: int = Depends(tenant), db: Session = De
     """Register a structured bill (manual entry now, OCR output later), validate, recommend."""
     if body.period_end < body.period_start:
         raise HTTPException(422, "period_end before period_start")
+    if body.document_id is not None:
+        doc = db.get(BillDocument, body.document_id)
+        if doc is None or doc.tenant_id != tenant_id:
+            raise HTTPException(404, "document not found")
     acct = db.scalar(select(UtilityAccount).where(
         UtilityAccount.tenant_id == tenant_id, UtilityAccount.carrier == body.carrier,
         UtilityAccount.subscriber_id == body.subscriber_id))
@@ -92,8 +95,26 @@ def create_bill(body: BillIn, tenant_id: int = Depends(tenant), db: Session = De
     return _out(bill)
 
 
+@router.get("")
+def list_bills(response: Response, offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100),
+               tenant_id: int = Depends(reader), db: Session = Depends(get_session)):
+    """Newest period first. Subscriber ids are masked; saving is the sum of that bill's own estimates."""
+    base = select(Bill).where(Bill.tenant_id == tenant_id)
+    total = db.scalar(select(func.count()).select_from(base.subquery()))
+    rows = db.scalars(base.order_by(Bill.period_end.desc(), Bill.id.desc()).offset(offset).limit(limit)).all()
+    accounts = {a.id: a for a in db.scalars(select(UtilityAccount).where(
+        UtilityAccount.id.in_({b.account_id for b in rows})))}
+    response.headers["X-Total-Count"] = str(total)
+    return [dict(id=b.id, carrier=accounts[b.account_id].carrier,
+                 subscriber=f"••••{accounts[b.account_id].subscriber_id[-4:]}",
+                 period_start=b.period_start, period_end=b.period_end, total_irr=b.total_irr,
+                 status=b.status, billing_days=b.billing_days,
+                 est_saving_irr_month=sum((r.est_saving_irr_month or 0 for r in b.recommendations), 0))
+            for b in rows]
+
+
 @router.get("/{bill_id}", response_model=BillOut)
-def get_bill(bill_id: int, tenant_id: int = Depends(tenant), db: Session = Depends(get_session)):
+def get_bill(bill_id: int, tenant_id: int = Depends(reader), db: Session = Depends(get_session)):
     bill = db.scalar(select(Bill).where(Bill.id == bill_id, Bill.tenant_id == tenant_id))
     if bill is None:
         raise HTTPException(404, "bill not found")

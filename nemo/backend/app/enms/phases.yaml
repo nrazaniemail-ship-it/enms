@@ -1,0 +1,85 @@
+# ISO 50001:2018 (+ Amd 1:2024 climate action changes) phased implementation plan for Nemo.
+# Phase<->ISO 50005:2021 maturity-level mapping is a working synthesis: verify against the standard text.
+version: "0.1"
+standard: "ISO 50001:2018 + Amd 1:2024"
+phases:
+  - id: P0
+    name_fa: "تکمیل پروفایل فرایند و تعیین دامنه"
+    months: [1, 2]
+    iso50005_level_hint: "پیش‌نیاز (قبل از سطح ۱)"
+    clauses: ["4.1", "4.2", "4.3"]
+    platform: [process_template, meter_registry, bill_assessment, data_availability_audit]
+    evidence: [scope_statement, process_flow_and_energy_flow, carrier_inventory, meter_map, interested_parties_and_legal_register, climate_relevance_note]
+    exit_gate:
+      - "کامل بودن پروفایل فرایند >= 90% (چک‌لیست P0)"
+      - "مرز و دامنه امضا شده و کنتورهای هر مرز مشخص است"
+      - ">= 12 ماه قبض برق و گاز بارگذاری و اعتبارسنجی شده"
+      - "منبع تناژ روزانه و لاگ توقف مشخص و دسترسی آن تأیید شده"
+    economic_hook: "هزینه‌ی ماهانه‌ی هر حامل از قبض‌ها و Pareto اولیه"
+    owner_roles: [energy_manager, plant_engineer]
+  - id: P1
+    name_fa: "بنیان: رهبری، سیاست و بازنگری انرژی"
+    months: [2, 3]
+    iso50005_level_hint: "سطح ۱"
+    clauses: ["4.4", "5.1", "5.2", "5.3", "6.3", "7.1"]
+    platform: [seu_register, energy_review_report, data_health, roles_and_permissions]
+    evidence: [energy_policy_signed, energy_team_appointment, energy_review_report, seu_register, resources_plan]
+    exit_gate:
+      - "تیم انرژی و مدیر انرژی منصوب شده‌اند و سیاست انرژی امضا شده است"
+      - "فهرست SEU (۳ تا ۵ مورد) با دلیل و سهم مصرف تأیید مهندسان کارخانه"
+      - "گزارش بازنگری انرژی (6.3) از داده‌ی سیستم تولید می‌شود"
+    economic_hook: "سهم هزینه‌ی هر SEU به ریال در ماه"
+    owner_roles: [top_management, energy_manager]
+  - id: P2
+    name_fa: "اندازه‌گیری عملکرد: EnB، EnPI و برنامه‌ی داده"
+    months: [3, 4]
+    iso50005_level_hint: "سطح ۲"
+    clauses: ["6.4", "6.5", "6.6", "9.1.1"]
+    platform: [baseline_engine, enpi_catalog, normalization, dashboard, data_collection_plan]
+    evidence: [enb_validated_signed, enpi_catalog, data_collection_plan, model_validation_record]
+    exit_gate:
+      - "EnB با R2، adj R2، CV(RMSE)، NMBE و p-value ها گزارش و توسط مهندسان تأیید شده"
+      - "EnPIها (نسبتی و مدلی) با مرز و نسخه ثبت شده‌اند"
+      - "برنامه‌ی جمع‌آوری داده (6.6) و تقویم کالیبراسیون کنتورها موجود است"
+    economic_hook: "هزینه‌ی انحراف از مدل در هر شیفت به ریال"
+    owner_roles: [energy_manager, plant_engineer]
+  - id: P3
+    name_fa: "برنامه‌ریزی و کنترل عملیاتی"
+    months: [4, 5]
+    iso50005_level_hint: "سطح ۳"
+    clauses: ["6.1", "6.2", "7.2", "7.3", "7.4", "7.5", "8.1", "8.2", "8.3"]
+    platform: [opportunity_register, action_plan, alerts, sop_library, document_control_stub, training_records]
+    evidence: [risk_opportunity_register, objectives_targets_action_plans, operating_criteria_per_seu, competence_records, communication_log, document_register, procurement_energy_criteria]
+    exit_gate:
+      - "اهداف و هدف‌های انرژی به EnPI وصل و صاحب و بودجه و موعد دارند"
+      - ">= 3 اقدام اجرا شده و در دفتر ارزش ثبت شده است"
+      - "هشدارهای انحراف و دیماند برای SEUها فعال و مالک دارند"
+      - "کنترل اسناد (نسخه، تأیید) برای مدارک الزامی فعال است"
+    economic_hook: "دفتر ارزش: شناسایی‌شده، تأییدشده، تحقق‌یافته به ریال در ماه"
+    owner_roles: [energy_manager, production_manager]
+  - id: P4
+    name_fa: "راستی‌آزمایی و انطباق"
+    months: [5, 6]
+    iso50005_level_hint: "سطح ۴ (همخوان با الزامات ISO 50001)"
+    clauses: ["9.1.2", "9.2", "9.3", "10.1", "10.2"]
+    platform: [mv_module, internal_audit, management_review_pack, capa_workflow, legal_compliance_register]
+    evidence: [mv_report, internal_audit_report, management_review_minutes, corrective_action_records, compliance_evaluation, improvement_log]
+    exit_gate:
+      - "صرفه‌جویی با مرز و عدم قطعیت (M&V) گزارش شده؛ نه یک عدد بی‌بازه"
+      - "ممیزی داخلی کامل و یافته‌ها در CAPA پیگیری می‌شود"
+      - "بازنگری مدیریت برگزار و مصوبات ثبت شده است"
+      - "امتیاز آمادگی گواهی‌نامه و فهرست شکاف‌ها مشخص است"
+    economic_hook: "ارزش اقتصادی راستی‌آزمایی‌شده (ریال/دلار) برای مطالعه‌ی موردی"
+    owner_roles: [auditor, top_management, energy_manager]
+  - id: P5
+    name_fa: "پایداری، تعمیم و آمادگی گواهی‌نامه"
+    months: [7, 12]
+    iso50005_level_hint: "پس از پایلوت"
+    clauses: []
+    platform: [replication_kit, multi_site_rollup, certification_readiness]
+    evidence: [replication_template, case_study, certification_readiness_report]
+    exit_gate:
+      - "قالب تکرارپذیر (کانکتور، مدل، داشبورد) برای واحد بعدی آماده است"
+      - "تصمیم درباره‌ی ممیزی گواهی‌دهنده (مرحله ۱ و ۲) گرفته شده است"
+    economic_hook: "هزینه و زمان راه‌اندازی واحد بعدی در برابر پایلوت"
+    owner_roles: [top_management, energy_manager]
