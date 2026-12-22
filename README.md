@@ -1,61 +1,95 @@
-# Nemo (نمو) — Energy Management Platform
+# Pishran 1.0.1 | Intelligent Feasibility Platform
 
-ISO 50001-based industrial energy management platform, first focus: steel (pilot: hot plate rolling mill).
-**Live demo (GitHub Pages, synthetic data):** https://nrazaniemail-ship-it.github.io/energymanagementplatform/
+پیشران یک PWA فارسی‌محور برای امکان‌سنجی و ارزیابی پروژه‌های صنعتی و سرمایه‌گذاری است. نسخه فعلی با رویکرد **Local-first** اجرا می‌شود و برای استفاده پایه به حساب کاربری یا سرور نیاز ندارد.
 
-> Version 0.1.0 — pilot-stage source. All numbers in the repository, tests and demo UI are **synthetic**; no customer data.
+## نسخه‌بندی
 
-## What is in here
-| Path | Content |
-|---|---|
-| `backend/` | FastAPI modular monolith, SQLAlchemy 2 + Alembic, 63 tests |
-| `backend/app/services/` | Gas and electricity bill validation, multi-period electricity analysis, Jalali parsing |
-| `backend/app/enpi/` | ISO 50006:2023 engine: baseline statistics, normalization, data quality, non-routine adjustments, registry tables, Excel importer/template, versioned baseline workflow |
-| `backend/app/enms/`, `backend/app/enpi/phases.yaml` | Machine-readable ISO 50001 and ISO 50006 phase plans (exit gates, evidence, clause coverage tests) |
-| `backend/app/process_templates/` | Process templates as configuration (hot plate mill) |
-| `index.html` | Nemo web app prototype (Persian RTL, synthetic data) served by GitHub Pages |
-| `docs/` | Persian phase documents, electricity analysis design, data template (`docs/templates/`) |
-| `docker-compose.yml`, `backend/Dockerfile` | On-prem stack (PostgreSQL + backend) |
+- نسخه نمایشی/محصول: **1.0.1** (ثابت تا انتشار نسخه بعدی)
+- کد نسخه اندروید (versionCode): در هر اجرای جدید ساخت APK به‌صورت افزایشی از شماره اجرای GitHub Actions تعیین می‌شود.
+- اجرای مجدد ساخت، شماره نسخه محصول را تغییر نمی‌دهد.
 
-## Quick start
-```bash
-make install          # pip install -e "backend[dev]"
-make test             # 63 tests
-make migrate          # alembic upgrade head (SQLite by default)
-make run              # http://localhost:8000/docs
+## وضعیت فعلی محصول
+
+- ورود و مدیریت کاربران: اختیاری و محلی. به‌طور پیش‌فرض برنامه در «حالت باز» است و ورود لازم نیست؛ مدیر می‌تواند از «کاربران و نقش‌ها» ورود را فعال کند (نقش‌های مدیر، تحلیلگر، مشاهده‌گر). حساب‌ها فقط روی همان دستگاه می‌مانند.
+- ثبت‌نام عمومی و اتصال حساب ابری: به تعویق افتاده
+- ذخیره اطلاعات: محلی روی دستگاه
+- پایگاه داده مرورگر: IndexedDB با fallback به localStorage
+- تنظیمات: ذخیره پایدار محلی، با آینه‌سازی کلیدهای مهم
+- پشتیبان‌گیری و بازیابی: فایل JSON از داخل تنظیمات
+- وب: GitHub Pages + PWA
+- اندروید: Capacitor 7؛ وب و APK از یک کدبیس
+- Backend/FastAPI: فعلاً خارج از مسیر اجرایی رابط کاربری و نگه‌داری‌شده برای فاز همگام‌سازی آینده
+
+## ساختار محصول
+
+پیشران یک **هسته** دارد، امکان‌سنجی و ارزیابی فنی و اقتصادی (با مبنای COMFAR III)، و **یک ماژول** دارد، رتبه‌بندی و هوشمندی تصمیم (AHP، BWM، TOPSIS، WSM).
+
+## معماری لایه‌ای
+
+```text
+frontend/src/
+  App.tsx              ترکیب پوسته، ناوبری و دسترسی
+  app/                 صفحه‌های پوسته: پیشخوان، کاربران و نقش‌ها، حساب من، ورود
+  core/
+    admin/             معماری مدیریت کاربران به سبک Refine
+                       (authProvider، accessControlProvider، dataProvider، resources)
+    ui/                الگوهای Ant Design Pro: ProLayout، PageContainer، StatisticCard،
+                       ProTable، ProForm و Modal
+    storage/           مخزن محلی IndexedDB / localStorage
+    settings/          مدل و سرویس تنظیمات
+    projects/          مدل و repository پروژه‌ها
+    export/            خروجی Excel / PDF
+  features/
+    projects/          هسته: پروژه‌های امکان‌سنجی و فرم‌های COMFAR
+    steel/             موتور مالی دوره‌ای و فضای کاری گروه فولاد
+    ranking/           تنها ماژول: رتبه‌بندی و هوشمندی تصمیم
+    settings/          تنظیمات و پشتیبان‌گیری
+    guide/             راهنما
 ```
-Production-like (PostgreSQL):
+
+جزئیات الگوها: `docs/architecture/admin-shell-refine-antd-pro-fa.md`.
+
+ساختار فعلی به‌تدریج به این لایه‌ها گسترش می‌یابد؛ منطق ذخیره‌سازی و تنظیمات نباید داخل کامپوننت‌های صفحه پراکنده شود.
+
+## ذخیره‌سازی و حریم خصوصی
+
+- داده‌ها به‌صورت پیش‌فرض از دستگاه خارج نمی‌شوند.
+- IndexedDB محل اصلی ذخیره داده‌های برنامه است؛ در صورت در دسترس نبودن، localStorage استفاده می‌شود.
+- تنظیمات کوچک برای بارگذاری سریع و هماهنگی PWA در localStorage نیز آینه می‌شوند.
+- از مسیر **تنظیمات ← ذخیره‌سازی و پشتیبان** می‌توان فایل JSON گرفت یا اطلاعات را بازیابی کرد. حساب‌ها و رمزها (کلیدهای `admin:*`) هرگز در پشتیبان نمی‌آیند و با بازیابی تغییر نمی‌کنند.
+- پاک‌کردن داده‌های مرورگر یا حذف برنامه ممکن است داده‌های محلی را حذف کند؛ فایل پشتیبان را در محل امن دیگری نگه دارید.
+
+## اجرای محلی
+
 ```bash
-echo "NEMO_DB_PASSWORD=change-me" > .env
-docker compose up --build
+cd frontend
+npm install
+npm run dev
 ```
-Configuration uses environment variables with the `EMP_` prefix (see `backend/.env.example`).
 
-## Main API (v1)
-- `POST /v1/bills/documents`, `POST /v1/bills`, `GET /v1/bills/{id}` — bill upload, validation, recommendations
-- `GET  /v1/enpi/templates/daily` — plant daily-data Excel template (Persian, RTL)
-- `POST /v1/enpi/imports/daily` — validate a filled template (row-level issues)
-- `POST /v1/enpi/baselines/fit` — fit and evaluate a baseline without storing
-- `POST /v1/enpi/boundaries`, `/definitions`, `/baselines`, `/baselines/{id}/approve` — registry, versioned baselines, approval
+ساخت نسخه وب:
 
-## Rules this codebase enforces
-- Units are explicit; money is IRR; Gregorian is stored, Jalali text is kept only for display/audit.
-- No baseline without production variables; blocking checks (data quality, significance, VIF, sample size) stop acceptance.
-- Baselines are versioned and never edited in place; savings are always reported with an interval.
-- Acceptance thresholds are project policy (not numbers from ISO 50006) and are stored with each baseline.
+```bash
+npm run build
+```
 
-## Known limitations (read before deploying)
-- **No authentication or row-level security yet.** Tenant comes from the `X-Tenant-ID` header (placeholder). Do not expose to untrusted networks.
-- OCR for bill images is not built; bills are entered as structured data or via the validated path.
-- Water bills have no rules yet; gas recommendations are partial; electricity rules reflect one regional company's layout.
-- Tests run on SQLite; run the suite against PostgreSQL before production.
-- Tariffs, rates and regulations in docs/code are working assumptions: verify against official sources.
-- The web app is a static prototype with synthetic data; the product UI (React/TypeScript, i18n) is not built yet.
+ساخت APK آزمایشی اندروید (پس از نصب Android SDK و Java 17):
 
-## Data confidentiality
-Never commit real customer bills, identifiers or amounts to this repository. Use `backend/tests/synthetic*.py` patterns. A written data-access agreement must exist before touching plant data.
+```bash
+npm run android:add
+npm run android:apk
+```
 
-## Next
-1. Authentication, RBAC and PostgreSQL row-level security.
-2. Run ISO 50006 E2–E4 on real plant daily data (use the Excel template).
-3. Product UI (React/TypeScript) on top of the existing API.
+## انتشار
+
+- نسخه وب از طریق GitHub Actions در GitHub Pages منتشر می‌شود.
+- نسخه اندروید با Capacitor ساخته می‌شود.
+- Workflow اندروید، APK آزمایشی را به‌صورت Artifact در اجرای GitHub Actions قرار می‌دهد.
+
+## Backend آینده
+
+پوشه `backend/` فعلاً فقط پایه محاسبات و API را نگه می‌دارد. رابط کاربری نسخه فعلی به آن وابسته نیست. احراز هویت، سازمان‌ها، همگام‌سازی ابری و PostgreSQL تا زمان تصمیم برای فعال‌سازی مجدد، غیرفعال باقی می‌مانند.
+
+## هشدار
+
+پیشران در این مرحله یک پایه در حال توسعه است. خروجی‌های نمونه یا محاسبات اولیه نباید بدون فرمول مستند، آزمون مرجع و بازبینی مهندسی/مالی مبنای تصمیم سرمایه‌گذاری قرار گیرند.

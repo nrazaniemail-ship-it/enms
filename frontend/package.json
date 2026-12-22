@@ -1,1 +1,50 @@
-{"name":"nemo-web","private":true,"version":"0.2.0","type":"module","scripts":{"dev":"vite","build":"tsc --noEmit && vite build"},"dependencies":{"@ant-design/icons":"^5.6.1","@ant-design/pro-components":"^2.8.10","@refinedev/antd":"^6.0.3","@refinedev/core":"^5.0.12","@refinedev/react-router":"^2.0.4","@tanstack/react-query":"^5.108.9","antd":"^5.29.3","dayjs":"^1.11.23","react":"^18.3.1","react-dom":"^18.3.1","react-router":"^7.18.8"},"devDependencies":{"@types/react":"^18.3.33","@types/react-dom":"^18.3.7","@vitejs/plugin-react":"^4.7.0","typescript":"^5.9.3","vite":"^6.4.6"}}
+{
+  "name": "pishran-pwa",
+  "private": true,
+  "version": "1.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "android:add": "cap add android",
+    "android:sync": "npm run build && cap sync android",
+    "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "ios:add": "cap add ios",
+    "ios:sync": "npm run build && cap sync ios",
+    "test:financial": "node scripts/validate-comfar-three-project-periodic-audit.mjs && node scripts/validate-comfar-three-project-reference-dataset.mjs && node scripts/validate-financial-model.mjs && node scripts/validate-method-directory.mjs && node scripts/validate-project-template-repository.mjs && node scripts/validate-periodic-financial-engine.mjs && node scripts/validate-project-model-schema.mjs && node scripts/validate-project-model-form-drafts.mjs && node scripts/validate-project-model-formulas.mjs && node scripts/validate-project-model-help-forms.mjs && node scripts/validate-project-model-help-formulas.mjs && node scripts/validate-foreign-currency-translation.mjs && node scripts/validate-working-capital-draft-integration.mjs && node scripts/validate-periodic-sensitivity.mjs && node scripts/validate-product-operating-schedule.mjs && node scripts/validate-project-tax-draft-integration.mjs && node scripts/validate-project-loan-draft-integration.mjs && node scripts/validate-comfar-hr-coil-schedule.mjs && node scripts/validate-comfar-dri-reference-baseline.mjs && node scripts/validate-project-economic-analysis.mjs && node scripts/validate-comfar-periodic-cashflow-baseline.mjs && node scripts/validate-comfar-hrcr200-valuation-baseline.mjs && node scripts/validate-comfar-sarzamin-cold-rolling-baseline.mjs && node scripts/validate-comfar-cold-rolling-opex-engine.mjs && node scripts/validate-comfar-hr-plate-valuation-baseline.mjs && node scripts/validate-comfar-integrated-steel-valuation-baseline.mjs && node scripts/validate-comfar-integrated-steel-end-to-end.mjs && node scripts/validate-comfar-jalali-calendar.mjs && node scripts/validate-comfar-sarzamin-quarterly-loan-structure.mjs && node scripts/validate-periodic-cfads-dscr-integration.mjs && node scripts/validate-cpp-cps-cost-traceability.mjs && node scripts/validate-cpp-cps-schedule-integration.mjs && node scripts/validate-fs00-three-period-integration.mjs && node scripts/validate-inventory-production-flow.mjs && node scripts/validate-inventory-control-ledgers.mjs && node scripts/validate-stage-inventory-accounting-store.mjs && node scripts/validate-fs00-abnormal-waste-e2e.mjs && node scripts/validate-sales-tax-ledger.mjs && node scripts/validate-project-value-added-analysis.mjs && node scripts/validate-fs00-boundary-hardening.mjs && node scripts/validate-comfar-four-project-audit.mjs && node scripts/validate-periodic-irr-conventions.mjs && node scripts/validate-spreadsheet-paste.mjs",
+    "test:admin": "node scripts/validate-admin-core.mjs && node scripts/validate-module-export-navigation.mjs",
+    "test:foundation": "node scripts/validate-local-first-foundation.mjs",
+    "test:indexeddb:browser": "node scripts/validate-indexeddb-browser.mjs",
+    "test:ranking": "node --experimental-strip-types --test scripts/validate-ranking-methods.mjs"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^5.0.4",
+    "vite": "^7.1.12",
+    "typescript": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "lucide-react": "latest",
+    "echarts": "latest",
+    "echarts-for-react": "latest",
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/ios": "^7.4.3",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/filesystem": "^7.0.0",
+    "@capacitor/share": "^7.0.0",
+    "tesseract.js": "latest",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "vite-plugin-pwa": "latest",
+    "workbox-window": "latest",
+    "tailwindcss": "latest",
+    "@tailwindcss/vite": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@capacitor/cli": "^7.4.3",
+    "typescript": "^5.6.3",
+    "playwright": "^1.56.1",
+    "pdfjs-dist": "^5.4.394"
+  }
+}

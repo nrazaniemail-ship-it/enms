@@ -1,22 +1,29 @@
+import os
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.api.routes import router
 
-from app import __version__
-from app.api import bills, enpi
-from app.auth.api import router as auth_router
-from app.projects.api import router as projects_router
-from app.auth.users import router as users_router
-from app.config import get_settings
-from app.logging_setup import setup_logging
+app = FastAPI(
+    title="Pishran API",
+    version="0.1.0",
+    description="API foundation for Pishran feasibility platform",
+)
 
-setup_logging(get_settings().log_level)
-app = FastAPI(title="Nemo — Energy Management Platform", version=__version__)
-app.include_router(auth_router)
-app.include_router(users_router)
-app.include_router(projects_router)
-app.include_router(bills.router)
-app.include_router(enpi.router)
+origins = [item.strip() for item in os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:5173,https://nrazaniemail-ship-it.github.io"
+).split(",") if item.strip()]
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
+)
+
+app.include_router(router, prefix="/api/v1")
 
 @app.get("/health")
-def health() -> dict:
-    return {"status": "ok"}
+def health():
+    return {"status": "ok", "service": "pishran-api", "version": "0.1.0"}

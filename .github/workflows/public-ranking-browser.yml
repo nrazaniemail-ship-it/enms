@@ -1,0 +1,60 @@
+name: Public PWA ranking interaction verification
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: public-ranking-browser-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  verify-live-ranking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Wait for exact-SHA PWA deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          for attempt in $(seq 1 90); do
+            runs=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${TARGET_SHA}&per_page=100")
+            deploy=$(echo "$runs" | jq -c --arg sha "$TARGET_SHA" '[.workflow_runs[] | select(.name == "Deploy Pishran PWA to GitHub Pages" and .head_sha == $sha)] | sort_by(.created_at) | last // {}')
+            deploy_status=$(echo "$deploy" | jq -r '.status // empty')
+            deploy_conclusion=$(echo "$deploy" | jq -r '.conclusion // empty')
+
+            if [ "$deploy_conclusion" = "success" ]; then
+              echo "Exact-SHA PWA deployment workflow succeeded: $TARGET_SHA"
+              exit 0
+            fi
+            if [ "$deploy_status" = "completed" ]; then
+              echo "Exact-SHA PWA deployment concluded without success: $deploy_conclusion"
+              exit 1
+            fi
+            sleep 10
+          done
+          echo "Timed out waiting for exact-SHA PWA deployment: $TARGET_SHA"
+          exit 1
+      - name: Checkout the exact commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Verify live public PWA ranking interaction
+        working-directory: frontend
+        run: node scripts/validate-public-ranking-browser.mjs

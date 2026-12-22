@@ -1,0 +1,100 @@
+name: Import Pishran ZIP update
+
+on:
+  workflow_dispatch:
+    inputs:
+      zip_url:
+        description: "Direct HTTPS download URL for pishran-main-updated.zip"
+        required: true
+        type: string
+      sha256:
+        description: "Optional SHA-256 checksum of the ZIP"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pishran-zip-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Download update archive
+        env:
+          ZIP_URL: ${{ inputs.zip_url }}
+          EXPECTED_SHA256: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          case "$ZIP_URL" in
+            https://*) ;;
+            *) echo "Only HTTPS download URLs are accepted"; exit 1 ;;
+          esac
+          echo "::add-mask::$ZIP_URL"
+          curl --fail --location --silent --show-error --retry 3 --max-filesize 200000000 "$ZIP_URL" -o /tmp/pishran-update.zip
+          if [ -n "$EXPECTED_SHA256" ]; then
+            echo "$EXPECTED_SHA256  /tmp/pishran-update.zip" | sha256sum --check -
+          fi
+
+      - name: Validate and extract ZIP
+        run: |
+          python3 - <<'PY'
+          import os, stat, zipfile
+          archive = "/tmp/pishran-update.zip"
+          target = "/tmp/pishran-update"
+          with zipfile.ZipFile(archive) as z:
+              infos = [i for i in z.infolist() if not i.is_dir()]
+              if not infos:
+                  raise SystemExit("ZIP contains no files")
+              roots = {i.filename.replace("\\", "/").split("/", 1)[0] for i in infos}
+              if len(roots) != 1:
+                  raise SystemExit(f"Expected one top-level folder; found: {sorted(roots)}")
+              total = sum(i.file_size for i in infos)
+              if total > 500_000_000:
+                  raise SystemExit("Uncompressed archive exceeds 500 MB")
+              for i in infos:
+                  name = i.filename.replace("\\", "/")
+                  parts = name.split("/")
+                  if name.startswith("/") or any(p in ("", ".", "..") for p in parts):
+                      raise SystemExit(f"Unsafe archive path: {name}")
+                  mode = (i.external_attr >> 16) & 0xFFFF
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symlinks are not allowed: {name}")
+              z.extractall(target)
+          root = os.path.join(target, next(iter(roots)))
+          if not os.path.isfile(os.path.join(root, "frontend", "package.json")):
+              raise SystemExit("Archive does not look like the Pishran source (frontend/package.json missing)")
+          print("Validated Pishran source archive.")
+          PY
+
+      - name: Replace repository working tree with ZIP source
+        run: |
+          set -euo pipefail
+          rsync -a --delete \
+            --exclude='/.git/' \
+            --exclude='/.github/workflows/import-update-zip.yml' \
+            /tmp/pishran-update/pishran-main/ ./
+          test -f frontend/package.json
+          git status --short
+
+      - name: Commit and push source update to main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The ZIP contents are identical to main; no commit is needed."
+            exit 0
+          fi
+          git commit -m "Import updated Pishran source from ZIP"
+          git push origin HEAD:main
