@@ -1,6 +1,12 @@
 import pytest
 from sqlalchemy import func, select
 
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import create_engine, text
+
 from app.auth.models import SecurityEvent
 from app.config import get_settings
 from app.db import get_session
@@ -48,3 +54,29 @@ def test_switching_off_needs_a_reason_and_every_change_is_logged(client):  # noq
     assert client.put("/v1/policy", headers=ANA, json={"segregation_of_duties": True}).status_code == 200
     db = next(app.dependency_overrides[get_session]())
     assert db.scalar(select(func.count()).select_from(SecurityEvent).where(SecurityEvent.kind == "policy_changed")) == 2
+
+
+def test_history_keeps_every_reason_even_after_switching_back(client):  # noqa: F811
+    client.put("/v1/policy", headers=ANA, json={"segregation_of_duties": False, "reason": "Single manager until March."})
+    client.put("/v1/policy", headers=ANA, json={"segregation_of_duties": True, "reason": "Second manager hired in March."})
+    h = client.get("/v1/policy/history", headers=ANA).json()
+    assert [(x["previous_value"], x["segregation_of_duties"], x["reason"]) for x in h] == [
+        (False, True, "Second manager hired in March."), (True, False, "Single manager until March.")]
+    assert all(x["changed_by"] == "ana" and x["changed_at"] for x in h)
+    assert client.get("/v1/policy", headers=ANA).json()["reason"] == "Second manager hired in March."
+    assert client.get("/v1/policy/history", headers=T2).json() == []                      # other organisation sees nothing
+
+
+def test_migration_copies_existing_policies_into_history(tmp_path):
+    cfg = Config(str(Path(__file__).parent.parent / "alembic.ini"))
+    cfg.set_main_option("script_location", str(Path(__file__).parent.parent / "alembic"))
+    url = f"sqlite:///{tmp_path / 'm.db'}"
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "0008")
+    eng = create_engine(url)
+    with eng.begin() as c:
+        c.execute(text("INSERT INTO tenant_policy VALUES (7, 0, 'Legacy reason text', 'olduser', '2026-01-02 03:04:05')"))
+    command.upgrade(cfg, "head")
+    with eng.connect() as c:
+        row = c.execute(text("SELECT tenant_id, segregation_of_duties, reason, changed_by FROM tenant_policy_history")).one()
+    assert tuple(row) == (7, 0, "Legacy reason text", "olduser")
