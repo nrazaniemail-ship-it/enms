@@ -1,3 +1,4 @@
+import hashlib
 import io
 import logging
 from datetime import datetime, timezone
@@ -9,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.core import Ctx, approver as approver_ctx, reader, tenant, writer
+from app.auth.policy import sod_enabled
 from app.config import get_settings
 from app.db import get_session
 from app.enpi import importer, monitoring, template_builder, workflow
@@ -18,12 +20,17 @@ log = logging.getLogger("enpi")
 router = APIRouter(prefix="/v1/enpi", tags=["enpi"])
 
 
-async def _read(file: UploadFile):
+async def _read_hashed(file: UploadFile):
     limit = get_settings().max_upload_mb * 1024 * 1024
     data = await file.read(limit + 1)
     if len(data) > limit:
         raise HTTPException(413, "file too large")
     df, issues = importer.read_daily(io.BytesIO(data))
+    return df, issues, hashlib.sha256(data).hexdigest()
+
+
+async def _read(file: UploadFile):
+    df, issues, _ = await _read_hashed(file)
     return df, issues
 
 
@@ -147,9 +154,12 @@ async def fit_and_save(file: UploadFile, enpi_id: int = Form(...), target: str =
 def approve(baseline_id: int, ctx: Ctx = Depends(approver_ctx),
             db: Session = Depends(get_session)):
     try:
-        b = workflow.approve_baseline(db, ctx.session.tenant_id, baseline_id, ctx.user.username)
+        b = workflow.approve_baseline(db, ctx.session.tenant_id, baseline_id, ctx.user.username,
+                                     enforce_sod=sod_enabled(db, ctx.session.tenant_id))
     except LookupError:
         raise HTTPException(404, "baseline not found")
+    except workflow.SeparationOfDuties:
+        raise HTTPException(403, "separation_of_duties")
     except ValueError as e:
         raise HTTPException(409, str(e))
     return {"id": b.id, "status": b.status, "approved_by": b.approved_by}
@@ -163,11 +173,9 @@ def download_template():
                     headers={"Content-Disposition": 'attachment; filename="nemo-daily-data-template.xlsx"'})
 
 
-@router.post("/monitoring")
-async def monitor_consumption(file: UploadFile, baseline_id: int = Form(...), price_irr_per_unit: str = Form(...),
-                              ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
-    """Compare a reporting-period file with an APPROVED baseline. Computes only; nothing is stored yet.
-    The price is an explicit user assumption (Rial per unit of the target) and is echoed back in the result."""
+async def compute_monitoring(file: UploadFile, baseline_id: int, price_irr_per_unit: str, ctx: Ctx, db: Session):
+    """Shared by the preview and the saved report so both run exactly the same calculation.
+    Returns (result, baseline, price, sha256 of the uploaded file)."""
     tenant_id = ctx.session.tenant_id
     try:
         price = Decimal(price_irr_per_unit)
@@ -181,7 +189,7 @@ async def monitor_consumption(file: UploadFile, baseline_id: int = Form(...), pr
     if b.status != "approved":
         raise HTTPException(409, "monitoring uses an approved baseline only")
     drivers = [k for k in b.coefficients if k != "const"]
-    df, issues = await _read(file)
+    df, issues, sha = await _read_hashed(file)
     missing = [c for c in [b.target_code, *drivers] if c not in df or df[c].notna().sum() == 0]
     if df.empty or missing:
         raise HTTPException(422, {"message": "file has no usable data for this baseline", "columns": missing,
@@ -193,4 +201,13 @@ async def monitor_consumption(file: UploadFile, baseline_id: int = Form(...), pr
     out["baseline"] = dict(id=b.id, enpi_id=b.enpi_id, version=b.version, target=b.target_code, drivers=drivers,
                            approved_by=b.approved_by, period_start=str(b.period_start), period_end=str(b.period_end))
     out["computed_by"], out["computed_at"] = ctx.user.username, datetime.now(timezone.utc).isoformat()
+    return out, b, price, sha
+
+
+@router.post("/monitoring")
+async def monitor_consumption(file: UploadFile, baseline_id: int = Form(...), price_irr_per_unit: str = Form(...),
+                              ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
+    """Preview: compare a reporting-period file with an APPROVED baseline. Nothing is stored.
+    The price is an explicit user assumption (Rial per unit of the target) and is echoed back in the result."""
+    out, *_ = await compute_monitoring(file, baseline_id, price_irr_per_unit, ctx, db)
     return out

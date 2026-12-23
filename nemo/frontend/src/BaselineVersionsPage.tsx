@@ -14,12 +14,15 @@ const jalali = (iso: string) => new Intl.DateTimeFormat("fa-IR-u-ca-persian", { 
 
 export function BaselineVersionsPage() {
   const table = useRef<ActionType>();
-  const { data: me } = useGetIdentity<{ role: string }>();
+  const { data: me } = useGetIdentity<{ role: string; username: string }>();
   const canApprove = me?.role === "admin" || me?.role === "energy_manager";
   const approve = async (id: number) => {
     const res = await api(`/v1/enpi/baselines/${id}/approve`, { method: "POST" });
     if (res.ok) message.success("تأیید شد؛ نسخهٔ تأییدشدهٔ قبلی جایگزین شد");
-    else message.error(res.status === 403 ? "فقط مدیر انرژی یا مدیر سامانه می‌تواند تأیید کند" : "تأیید نشد");
+    else if (res.status === 403) message.error((await res.json()).detail === "separation_of_duties"
+      ? "برای جداسازی وظایف، سازندهٔ نسخه نمی‌تواند خودش آن را تأیید کند؛ همکار دیگری باید تأیید کند"
+      : "فقط مدیر انرژی یا مدیر سامانه می‌تواند تأیید کند");
+    else message.error("تأیید نشد");
     table.current?.reload();
   };
   return (
@@ -39,7 +42,7 @@ export function BaselineVersionsPage() {
           { title: "CV(RMSE)", render: (_, r) => (r.cv_rmse == null ? "—" : `${fa(r.cv_rmse * 100, 2)}٪`) },
           { title: "ایجاد / تأیید", render: (_, r) => `${r.created_by ?? "—"} / ${r.approved_by ?? "—"}` },
           { title: "وضعیت", render: (_, r) => <Tag color={STATUS[r.status]?.[1]}>{STATUS[r.status]?.[0] ?? r.status}</Tag> },
-          { title: "اقدام", render: (_, r) => r.status === "validated" && canApprove && (
+          { title: "اقدام", render: (_, r) => r.status === "validated" && canApprove && r.created_by !== me?.username && (
             <Popconfirm title="این نسخه به‌عنوان خط مبنای رسمی تأیید شود؟" okText="تأیید" cancelText="انصراف" onConfirm={() => approve(r.id)}>
               <Button size="small" type="primary">تأیید</Button></Popconfirm>) },
         ]} />

@@ -3,6 +3,7 @@ import { PageContainer, ProCard, ProTable, StatisticCard } from "@ant-design/pro
 import { Alert, Button, Form, Input, Select, Tag, Upload } from "antd";
 import type { UploadFile } from "antd";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api } from "./api";
 
 type Baseline = { id: number; enpi_id: number; version: number; status: string; target: string };
@@ -44,6 +45,7 @@ export function MonitoringPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [res, setRes] = useState<Result>();
+  const [savedId, setSavedId] = useState<number>();
   useEffect(() => {
     api("/v1/enpi/baselines").then((r) => (r.ok ? r.json() : [])).then((all: Baseline[]) => {
       const ok = all.filter((b) => b.status === "approved");
@@ -53,7 +55,7 @@ export function MonitoringPage() {
 
   const run = async () => {
     if (!file?.originFileObj || !baseId) return;
-    setBusy(true); setError(undefined); setRes(undefined);
+    setBusy(true); setError(undefined); setRes(undefined); setSavedId(undefined);
     const body = new FormData();
     body.append("file", file.originFileObj); body.append("baseline_id", String(baseId)); body.append("price_irr_per_unit", price);
     try {
@@ -67,6 +69,14 @@ export function MonitoringPage() {
       } else if (!r.ok) setError("محاسبه انجام نشد");
       else setRes(await r.json());
     } catch { setError("اتصال به سرور برقرار نشد"); } finally { setBusy(false); }
+  };
+
+  const save = async () => {
+    if (!file?.originFileObj || !baseId) return;
+    const body = new FormData();
+    body.append("file", file.originFileObj); body.append("baseline_id", String(baseId)); body.append("price_irr_per_unit", price);
+    const r = await api("/v1/enpi/monitoring/reports", { method: "POST", body });
+    if (r.ok) setSavedId((await r.json()).id); else setError("گزارش ذخیره نشد");
   };
 
   return (
@@ -97,7 +107,8 @@ export function MonitoringPage() {
         {res && (<>
           <Alert showIcon type={res.totals.verdict === "saving" ? "success" : res.totals.verdict === "overuse" ? "error" : "info"}
             message={VERDICT[res.totals.verdict][0]}
-            description={`${fa(res.days)} روز از ${jalali(res.period[0])} تا ${jalali(res.period[1])} با نسخهٔ ${fa(res.baseline.version)} (تأییدشده توسط ${res.baseline.approved_by}). ${res.skipped_rows ? `${fa(res.skipped_rows)} ردیف ناقص کنار گذاشته شد. ` : ""}چیزی ذخیره نشد.`} />
+            action={savedId ? <Link to="/org/value">گزارش {fa(savedId)} ذخیره شد؛ دفتر ارزش</Link> : <Button size="small" onClick={save}>ذخیرهٔ گزارش</Button>}
+            description={`${fa(res.days)} روز از ${jalali(res.period[0])} تا ${jalali(res.period[1])} با نسخهٔ ${fa(res.baseline.version)} (تأییدشده توسط ${res.baseline.approved_by}). ${res.skipped_rows ? `${fa(res.skipped_rows)} ردیف ناقص کنار گذاشته شد. ` : ""}${savedId ? "گزارش ذخیره شده و تغییرناپذیر است." : "تا ذخیره نکنید چیزی ثبت نمی‌شود."}`} />
           <StatisticCard.Group>
             <StatisticCard statistic={{ title: "صرفه‌جویی (مثبت) یا اتلاف (منفی)", value: fa(res.totals.saving), description: `بازه: ${fa(res.totals.saving_low)} تا ${fa(res.totals.saving_high)}` }} />
             <StatisticCard statistic={{ title: "معادل ریالی", value: rial(res.totals.saving_irr), description: `بازه: ${rial(res.totals.saving_irr_low)} تا ${rial(res.totals.saving_irr_high)}` }} />

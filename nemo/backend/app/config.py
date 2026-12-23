@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./dev.db"
     storage_dir: str = "./storage"
     max_upload_mb: int = 20
+    # Separation of duties: nobody approves what they created. Single-person plants may switch this off
+    # (EMP_SEGREGATION_OF_DUTIES=false); the decision is then an explicit, visible configuration.
+    segregation_of_duties: bool = True
     log_level: str = "INFO"
     # Version string stamped on every bill (traceability: who/what produced the numbers).
     pipeline_version: str = "manual-0.1"

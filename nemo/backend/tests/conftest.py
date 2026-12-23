@@ -12,15 +12,15 @@ def _tenant(x_tenant_id: int = Header(...)) -> int:
     return x_tenant_id
 
 
-def _ctx(x_tenant_id: int = Header(...)):
+def _ctx(x_tenant_id: int = Header(...), x_test_user: str = Header("tester")):
     return SimpleNamespace(session=SimpleNamespace(tenant_id=x_tenant_id),
-                           user=SimpleNamespace(username="tester"), role="admin")
+                           user=SimpleNamespace(username=x_test_user, id=0), role="admin")
 
 
 @pytest.fixture(autouse=True)
 def fake_identity():
     app.dependency_overrides.update({core.tenant: _tenant, core.reader: _tenant,
-                                     core.writer: _ctx, core.approver: _ctx})
+                                     core.writer: _ctx, core.approver: _ctx, core.admin: _ctx})
     yield
     app.dependency_overrides.clear()
 
@@ -29,6 +29,7 @@ def fake_identity():
 def fresh_settings(monkeypatch):
     """Settings are cached; clear before and after so an env override never leaks into another test."""
     from app.config import get_settings
+    monkeypatch.setenv("EMP_SEGREGATION_OF_DUTIES", "false")   # domain tests use one identity; SoD tests turn it on
     get_settings.cache_clear()
     yield
     monkeypatch.undo()

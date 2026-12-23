@@ -7,6 +7,8 @@ from app import models  # noqa: F401  (register tables)
 from app.enpi import models as enpi_models  # noqa: F401
 from app.auth import models as auth_models  # noqa: F401
 from app.projects import models as project_models  # noqa: F401
+from app.value import models as value_models  # noqa: F401
+from app.auth import policy as policy_models  # noqa: F401
 from app.db import Base
 
 config = context.config
