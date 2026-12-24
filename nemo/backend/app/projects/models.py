@@ -41,5 +41,38 @@ class ProjectStep(Base):  # snapshot: later template changes never rewrite a run
     ref_standard: Mapped[str | None] = mapped_column(String(32))  # where the detailed how-to lives
     status: Mapped[str] = mapped_column(String(16), default="todo")  # todo|doing|done|blocked|not_applicable
     note: Mapped[str | None] = mapped_column(Text)
+    worked_by: Mapped[str | None] = mapped_column(String(64))   # last person who edited the note or reopened the work
     updated_by: Mapped[str | None] = mapped_column(String(64))
     updated_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class ProjectEvidence(Base):
+    """Append-only evidence for a step. A mistaken item is voided (kept, with who/when/why), never deleted."""
+    __tablename__ = "project_evidence"
+    id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("org_project.id"), index=True)
+    step_code: Mapped[str] = mapped_column(String(16))
+    kind: Mapped[str] = mapped_column(String(16))              # document | record | link | system
+    title: Mapped[str] = mapped_column(String(160))
+    reference: Mapped[str] = mapped_column(String(500))        # document number, record location, URL, or the system signal
+    added_by: Mapped[str] = mapped_column(String(64))
+    added_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    voided_by: Mapped[str | None] = mapped_column(String(64))
+    voided_at: Mapped[datetime | None] = mapped_column(DateTime)
+    void_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class AuditPack(Base):
+    """Immutable snapshot of a project's compliance record as shown to an auditor. `digest` = SHA-256 of `content`."""
+    __tablename__ = "audit_pack"
+    id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("org_project.id"), index=True)
+    digest: Mapped[str] = mapped_column(String(64))
+    content: Mapped[dict] = mapped_column(JSON)
+    created_by: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    signature: Mapped[str | None] = mapped_column(String(128))   # base64 Ed25519 over signing.message(...)
+    key_id: Mapped[str | None] = mapped_column(String(16))
+    signed_at: Mapped[datetime | None] = mapped_column(DateTime)

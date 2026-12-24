@@ -13,6 +13,7 @@ from app.enpi import importer
 from app.enpi import models as enpi_models  # noqa: F401
 from app.enpi.template_builder import create_template
 from app.main import app
+from tests.dbutil import make_engine, release
 from tests.synthetic_plant import TRUE_GAS, plate_mill_daily
 
 H = {"X-Tenant-ID": "1"}
@@ -26,7 +27,7 @@ def xlsx(df=None) -> bytes:
 
 @pytest.fixture()
 def client():
-    eng = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    eng = make_engine()
     Base.metadata.create_all(eng)
     SL = sessionmaker(eng, expire_on_commit=False)
 
@@ -36,6 +37,7 @@ def client():
     app.dependency_overrides[get_session] = override
     yield TestClient(app)
     app.dependency_overrides.clear()
+    release(eng)
 
 
 def files(b: bytes):

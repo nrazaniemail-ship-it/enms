@@ -11,6 +11,7 @@ from sqlalchemy.pool import StaticPool
 from app import models  # noqa: F401
 from app.db import Base, get_session
 from app.main import app
+from tests.dbutil import make_engine, migration_url, release
 
 H = {"X-Tenant-ID": "1"}
 
@@ -20,7 +21,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("EMP_STORAGE_DIR", str(tmp_path))
     from app.config import get_settings
     get_settings.cache_clear()
-    eng = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    eng = make_engine()
     Base.metadata.create_all(eng)
     SL = sessionmaker(eng, expire_on_commit=False)
 
@@ -30,6 +31,7 @@ def client(tmp_path, monkeypatch):
     app.dependency_overrides[get_session] = override
     yield TestClient(app)
     app.dependency_overrides.clear()
+    release(eng)
     get_settings.cache_clear()
 
 
@@ -76,10 +78,26 @@ def test_upload_is_idempotent_and_rejects_bad_type(client):
 
 
 def test_migration_matches_models(tmp_path, monkeypatch):
-    db = tmp_path / "m.db"
+    url = migration_url(tmp_path)
     cfg = Config(str(Path(__file__).parent.parent / "alembic.ini"))
     cfg.set_main_option("script_location", str(Path(__file__).parent.parent / "alembic"))
-    cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db}")
+    cfg.set_main_option("sqlalchemy.url", url)
     command.upgrade(cfg, "head")
-    tables = set(inspect(create_engine(f"sqlite:///{db}")).get_table_names())
+    tables = set(inspect(create_engine(url)).get_table_names())
     assert set(Base.metadata.tables) <= tables
+
+
+def test_migrated_schema_matches_models_including_column_types(tmp_path):
+    """Run all migrations, then ask Alembic what still differs from the models. On PostgreSQL column types are compared
+    too (SQLite types are too loose for that)."""
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+    from tests.dbutil import PG
+    url = migration_url(tmp_path)
+    cfg = Config(str(Path(__file__).parent.parent / "alembic.ini"))
+    cfg.set_main_option("script_location", str(Path(__file__).parent.parent / "alembic"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "head")
+    with create_engine(url).connect() as c:
+        diffs = compare_metadata(MigrationContext.configure(c, opts={"compare_type": bool(PG)}), Base.metadata)
+    assert diffs == []

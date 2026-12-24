@@ -7,15 +7,17 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.core import Ctx, approver, reader, writer
+from app.auth.policy import sod_enabled
 from app.auth.models import utcnow
 from app.db import get_session
 from app.enpi.models import EnergyBaseline, EnergyBoundary, EnpiDefinition
-from app.projects.models import OrgProject, ProjectStep
+from app.projects.models import OrgProject, ProjectEvidence, ProjectStep
 from app.standards import catalog, paths
 
 router = APIRouter(tags=["projects"])
 STATUSES = {"todo", "doing", "done", "blocked", "not_applicable"}
 CLOSED = {"done", "not_applicable"}
+WORK = {"todo", "doing", "blocked"}   # setting one of these (or editing the note) counts as working on the step
 
 
 class NewProject(BaseModel):
@@ -23,6 +25,16 @@ class NewProject(BaseModel):
     standard: str
     goal: str = Field(pattern="^(implementation|certification)$")
     target_date: date | None = None
+
+
+class NewEvidence(BaseModel):
+    kind: str = Field(pattern="^(document|record|link)$")
+    title: str = Field(min_length=2, max_length=160)
+    reference: str = Field(min_length=3, max_length=500)
+
+
+class VoidEvidence(BaseModel):
+    reason: str = Field(min_length=5, max_length=1000)
 
 
 class StepPatch(BaseModel):
@@ -91,6 +103,50 @@ def create_project(body: NewProject, ctx: Ctx = Depends(approver), db: Session =
     return {"id": p.id}
 
 
+def _live_evidence(db: Session, step: ProjectStep) -> list:
+    return db.scalars(select(ProjectEvidence).where(ProjectEvidence.project_id == step.project_id, ProjectEvidence.step_code == step.code,
+                                                    ProjectEvidence.voided_at.is_(None))).all()
+
+
+def _open_step(db: Session, ctx: Ctx, project_id: int, code: str) -> ProjectStep:
+    p = _own(db, project_id, ctx.session.tenant_id)
+    step = db.scalar(select(ProjectStep).where(ProjectStep.project_id == p.id, ProjectStep.code == code))
+    if step is None:
+        raise HTTPException(404, "not found")
+    if step.status in CLOSED:
+        raise HTTPException(409, "the step is closed; reopen it before changing its evidence")
+    return step
+
+
+@router.post("/v1/projects/{project_id}/steps/{code}/evidence", status_code=201)
+def add_evidence(project_id: int, code: str, body: NewEvidence, ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
+    step = _open_step(db, ctx, project_id, code)
+    if body.kind == "link" and not body.reference.startswith(("http://", "https://")):
+        raise HTTPException(422, "a link must start with http:// or https://")
+    ev = ProjectEvidence(tenant_id=step.tenant_id, project_id=project_id, step_code=code, added_by=ctx.user.username, **body.model_dump())
+    step.worked_by = step.updated_by = ctx.user.username        # attaching evidence is work on the step
+    step.updated_at = utcnow()
+    db.add(ev)
+    db.commit()
+    return {"id": ev.id}
+
+
+@router.post("/v1/projects/{project_id}/steps/{code}/evidence/{evidence_id}/void")
+def void_evidence(project_id: int, code: str, evidence_id: int, body: VoidEvidence, ctx: Ctx = Depends(writer),
+                  db: Session = Depends(get_session)):
+    step = _open_step(db, ctx, project_id, code)
+    ev = db.get(ProjectEvidence, evidence_id)
+    if ev is None or ev.project_id != project_id or ev.step_code != code or ev.tenant_id != step.tenant_id:
+        raise HTTPException(404, "not found")
+    if ev.voided_at is not None:
+        raise HTTPException(409, "already voided")
+    ev.voided_by, ev.voided_at, ev.void_reason = ctx.user.username, utcnow(), body.reason
+    step.worked_by = step.updated_by = ctx.user.username
+    step.updated_at = utcnow()
+    db.commit()
+    return {"id": ev.id, "voided": True}
+
+
 @router.get("/v1/projects")
 def list_projects(tenant_id: int = Depends(reader), db: Session = Depends(get_session)):
     rows = db.scalars(select(OrgProject).where(OrgProject.tenant_id == tenant_id).order_by(OrgProject.id.desc())).all()
@@ -102,6 +158,11 @@ def list_projects(tenant_id: int = Depends(reader), db: Session = Depends(get_se
 def get_project(project_id: int, tenant_id: int = Depends(reader), db: Session = Depends(get_session)):
     p = _own(db, project_id, tenant_id)
     steps, sig = _steps(db, p.id), _signals(db, tenant_id)
+    evid: dict[str, list] = {}
+    for ev in db.scalars(select(ProjectEvidence).where(ProjectEvidence.project_id == p.id).order_by(ProjectEvidence.id)):
+        evid.setdefault(ev.step_code, []).append(dict(id=ev.id, kind=ev.kind, title=ev.title, reference=ev.reference,
+                                                       added_by=ev.added_by, added_at=ev.added_at.isoformat(),
+                                                       voided=ev.voided_at is not None, void_reason=ev.void_reason))
     refs = {s.ref_standard for s in steps if s.ref_standard}
     linked = {}  # standard -> oldest project of this tenant that carries its detailed path
     for q in db.scalars(select(OrgProject).where(OrgProject.tenant_id == tenant_id, OrgProject.standard.in_(refs))
@@ -111,8 +172,8 @@ def get_project(project_id: int, tenant_id: int = Depends(reader), db: Session =
                 template_version=p.template_version, created_by=p.created_by, progress=_progress(steps),
                 steps=[dict(code=s.code, phase=s.phase, phase_title=s.phase_title, clause=s.clause, title=s.title,
                             summary=s.summary, depends_on=s.depends_on, route=s.route, ref_standard=s.ref_standard,
-                            ref_project_id=linked.get(s.ref_standard), status=s.status, note=s.note,
-                            updated_by=s.updated_by, suggested_done=bool(s.check and sig.get(s.check) and s.status not in CLOSED))
+                            ref_project_id=linked.get(s.ref_standard), evidence=evid.get(s.code, []), status=s.status, note=s.note,
+                            updated_by=s.updated_by, worked_by=s.worked_by, suggested_done=bool(s.check and sig.get(s.check) and s.status not in CLOSED))
                        for s in steps])
 
 
@@ -124,16 +185,36 @@ def update_step(project_id: int, code: str, body: StepPatch, ctx: Ctx = Depends(
     step = steps.get(code)
     if step is None:
         raise HTTPException(404, "not found")
+    actor = ctx.user.username
+    system_evidence = None
+    if body.status is not None and body.status not in STATUSES:
+        raise HTTPException(422, f"status must be one of {sorted(STATUSES)}")
+    note_changed = body.note is not None and body.note != (step.note or "")
+    works = note_changed or (body.status in WORK and body.status != step.status)
+    if body.status in CLOSED and body.status != step.status:
+        # Closing a step is a claim of compliance: whoever worked on it (including in this very request) cannot close it.
+        worked_by = actor if works else step.worked_by
+        if worked_by == actor and sod_enabled(db, ctx.session.tenant_id):
+            raise HTTPException(403, "separation_of_duties")
+        unmet = [d for d in step.depends_on if steps[d].status not in CLOSED] if body.status == "done" else []
+        if unmet:
+            raise HTTPException(409, {"message": "prerequisite steps are not finished", "unmet": unmet})
+        if body.status == "not_applicable":
+            if len(((body.note if body.note is not None else step.note) or "").strip()) < 10:
+                raise HTTPException(422, "justification_required")      # an exclusion must say why
+        elif not _live_evidence(db, step):
+            if not (step.check and _signals(db, ctx.session.tenant_id).get(step.check)):
+                raise HTTPException(422, "evidence_required")
+            system_evidence = step.check                               # the system itself sees the fact
     if body.status is not None:
-        if body.status not in STATUSES:
-            raise HTTPException(422, f"status must be one of {sorted(STATUSES)}")
-        if body.status == "done":
-            unmet = [d for d in step.depends_on if steps[d].status not in CLOSED]
-            if unmet:
-                raise HTTPException(409, {"message": "prerequisite steps are not finished", "unmet": unmet})
         step.status = body.status
     if body.note is not None:
         step.note = body.note
+    if works:
+        step.worked_by = actor
+    if system_evidence:
+        db.add(ProjectEvidence(tenant_id=step.tenant_id, project_id=p.id, step_code=step.code, kind="system",
+                               title="سامانه این وضعیت را مشاهده کرد", reference=system_evidence, added_by=actor))
     step.updated_by, step.updated_at = ctx.user.username, utcnow()
     db.commit()
     return {"code": step.code, "status": step.status}

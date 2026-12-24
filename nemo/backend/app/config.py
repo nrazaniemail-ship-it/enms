@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     # Separation of duties: nobody approves what they created. Single-person plants may switch this off
     # (EMP_SEGREGATION_OF_DUTIES=false); the decision is then an explicit, visible configuration.
     segregation_of_duties: bool = True
+    # Audit-pack signing (Ed25519). The private key lives ONLY in the deployment secret store, never in the database
+    # or Git. EMP_SIGNING_KEY = base64 of the PKCS8 PEM; generate with `python -m app.projects.signing generate`.
+    signing_key: str | None = None
+    signing_public_keys_old: str = ""   # comma-separated base64 raw public keys of retired keys, so old packs still verify
     log_level: str = "INFO"
     # Version string stamped on every bill (traceability: who/what produced the numbers).
     pipeline_version: str = "manual-0.1"

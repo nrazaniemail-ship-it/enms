@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, text
 
 from app.auth.models import SecurityEvent
 from app.config import get_settings
+from tests.dbutil import migration_url
 from app.db import get_session
 from app.main import app
 from tests.test_enpi_import_api import H, client, xlsx  # noqa: F401
@@ -70,13 +71,13 @@ def test_history_keeps_every_reason_even_after_switching_back(client):  # noqa: 
 def test_migration_copies_existing_policies_into_history(tmp_path):
     cfg = Config(str(Path(__file__).parent.parent / "alembic.ini"))
     cfg.set_main_option("script_location", str(Path(__file__).parent.parent / "alembic"))
-    url = f"sqlite:///{tmp_path / 'm.db'}"
+    url = migration_url(tmp_path)
     cfg.set_main_option("sqlalchemy.url", url)
     command.upgrade(cfg, "0008")
     eng = create_engine(url)
     with eng.begin() as c:
-        c.execute(text("INSERT INTO tenant_policy VALUES (7, 0, 'Legacy reason text', 'olduser', '2026-01-02 03:04:05')"))
+        c.execute(text("INSERT INTO tenant_policy VALUES (7, FALSE, 'Legacy reason text', 'olduser', '2026-01-02 03:04:05')"))
     command.upgrade(cfg, "head")
     with eng.connect() as c:
         row = c.execute(text("SELECT tenant_id, segregation_of_duties, reason, changed_by FROM tenant_policy_history")).one()
-    assert tuple(row) == (7, 0, "Legacy reason text", "olduser")
+    assert (row[0], bool(row[1]), row[2], row[3]) == (7, False, "Legacy reason text", "olduser")

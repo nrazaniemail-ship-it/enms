@@ -15,7 +15,7 @@ def upgrade():
     # Policies saved before this migration: previous value is unknown for them, so it is recorded as "enabled"
     # (the deployment default at the time); the row still shows who/when/why of the last known change.
     op.execute("INSERT INTO tenant_policy_history (tenant_id, segregation_of_duties, previous_value, reason, changed_by, changed_at) "
-               "SELECT tenant_id, segregation_of_duties, 1, reason, updated_by, updated_at FROM tenant_policy")
+               "SELECT tenant_id, segregation_of_duties, TRUE, reason, updated_by, updated_at FROM tenant_policy")
 
 
 def downgrade():

@@ -3,6 +3,11 @@ install:
 	cd backend && pip install -e ".[dev]"
 test:
 	cd backend && python -m pytest -q
+
+# Same tests on a real PostgreSQL. The database is wiped per test: use a throw-away one, e.g.
+#   make test-pg PGURL=postgresql+psycopg://nemo:nemo_test@localhost:5432/nemo_test
+test-pg:
+	cd backend && NEMO_TEST_DATABASE_URL="$(PGURL)" python -m pytest -q
 migrate:
 	cd backend && alembic upgrade head
 run:
