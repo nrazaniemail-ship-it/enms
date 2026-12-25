@@ -6,7 +6,7 @@ from alembic.config import Config
 from sqlalchemy import create_engine, text
 
 from app.config import get_settings
-from tests.dbutil import migration_url
+from tests.dbutil import as_tenant, migration_url
 from tests.test_enpi_import_api import H, client  # noqa: F401
 
 ANA, BOB = ({**H, "X-Test-User": n} for n in ("ana", "bob"))
@@ -96,5 +96,6 @@ def test_migration_backfills_worked_by_for_open_steps_only(tmp_path):
                       dict(c=f"S0{i}", i=i, s=st, u=who))
     command.upgrade(cfg, "head")
     with eng.connect() as c:
+        as_tenant(c, 1)
         rows = dict(c.execute(text("SELECT code, worked_by FROM project_step")).all())
     assert rows == {"S01": "ana", "S02": None}

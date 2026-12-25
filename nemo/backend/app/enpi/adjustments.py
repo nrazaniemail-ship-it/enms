@@ -14,6 +14,7 @@ class NonRoutineEvent:
     adjustment: float = 0.0   # in target units per day, used when handling == 'adjust'
     approved_by: str | None = None
     note: str = ""
+    event_id: int | None = None
 
 
 def apply_events(df: pd.DataFrame, target: str, events: list[NonRoutineEvent]) -> tuple[pd.DataFrame, list[dict]]:
@@ -23,12 +24,13 @@ def apply_events(df: pd.DataFrame, target: str, events: list[NonRoutineEvent]) -
     for ev in events:
         mask = (out.index >= pd.Timestamp(ev.start)) & (out.index <= pd.Timestamp(ev.end))
         if ev.approved_by is None:
-            log.append({"kind": ev.kind, "status": "pending_approval", "rows": int(mask.sum())})
+            log.append({"event_id": ev.event_id, "kind": ev.kind, "status": "pending_approval", "rows": int(mask.sum())})
             continue
         n = int(mask.sum())
         if ev.handling == "exclude":
             out = out.loc[~mask]
         else:
             out.loc[mask, target] = out.loc[mask, target] + ev.adjustment
-        log.append({"kind": ev.kind, "status": "applied", "handling": ev.handling, "rows": n, "approved_by": ev.approved_by})
+        log.append({"event_id": ev.event_id, "kind": ev.kind, "status": "applied", "handling": ev.handling,
+                    "adjustment": ev.adjustment if ev.handling == "adjust" else None, "rows": n, "approved_by": ev.approved_by})
     return out, log

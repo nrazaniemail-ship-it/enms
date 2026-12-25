@@ -37,3 +37,22 @@ def migration_url(tmp_path) -> str:
         _reset_schema(PG)
         return PG
     return f"sqlite:///{tmp_path / 'm.db'}"
+
+
+def prepare(engine) -> None:
+    """create_all, then (PostgreSQL only) the same RLS the migrations install, so the whole suite runs under RLS."""
+    from app import models, rls  # noqa: F401
+    from app.auth import models as _a, policy as _p  # noqa: F401
+    from app.db import Base
+    from app.enpi import models as _e  # noqa: F401
+    from app.projects import models as _pr  # noqa: F401
+    from app.value import models as _v  # noqa: F401
+    Base.metadata.create_all(engine)
+    if not os.environ.get("NEMO_TEST_DISABLE_RLS"):          # mutation switch: proves the RLS tests are not vacuous
+        rls.apply(engine, rls.tenant_tables(Base.metadata))
+
+
+def as_tenant(conn, tenant_id: int) -> None:
+    """Inside a connection's transaction, act as one organisation (PostgreSQL RLS); no-op elsewhere."""
+    if conn.dialect.name == "postgresql":
+        conn.execute(text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant_id)})

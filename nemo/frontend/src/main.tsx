@@ -7,6 +7,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { authProvider } from "./auth";
 import { LoginPage } from "./LoginPage";
+import { RegistersPage } from "./RegistersPage";
 import { SettingsPage } from "./SettingsPage";
 import { ValuePage } from "./ValuePage";
 import { MonitoringPage } from "./MonitoringPage";
@@ -22,7 +23,7 @@ import { ImportPage } from "./ImportPage";
 
 // Menu is per portal. This is navigation only, NOT access control: the backend must enforce that.
 const MENUS = {
-  org: [{ path: "/org/projects", name: "پروژه‌ها" }, { path: "/org/standards", name: "استانداردها" }, { path: "/org/bills", name: "قبض‌ها" }, { path: "/org/bills/new", name: "ثبت قبض" }, { path: "/org/import", name: "ورود داده" }, { path: "/org/baseline", name: "برازش خط مبنا" }, { path: "/org/baselines", name: "نسخه‌های خط مبنا" }, { path: "/org/monitoring", name: "پایش" }, { path: "/org/value", name: "دفتر ارزش" }],
+  org: [{ path: "/org/projects", name: "پروژه‌ها" }, { path: "/org/standards", name: "استانداردها" }, { path: "/org/bills", name: "قبض‌ها" }, { path: "/org/bills/new", name: "ثبت قبض" }, { path: "/org/import", name: "ورود داده" }, { path: "/org/baseline", name: "برازش خط مبنا" }, { path: "/org/registers", name: "ثبت‌های ۵۰۰۶" }, { path: "/org/baselines", name: "نسخه‌های خط مبنا" }, { path: "/org/monitoring", name: "پایش" }, { path: "/org/value", name: "دفتر ارزش" }],
   provider: [{ path: "/provider", name: "ارزیابی‌ها" }],
 };
 
@@ -51,6 +52,7 @@ function Shell() {
         <Route path="/org/users" element={!me ? null : me.role === "admin" ? <UsersPage /> : <Navigate to="/org/projects" replace />} />
         <Route path="/org/value" element={<ValuePage />} />
         <Route path="/org/monitoring" element={<MonitoringPage />} />
+        <Route path="/org/registers" element={<RegistersPage />} />
         <Route path="/org/baselines" element={<BaselineVersionsPage />} />
         <Route path="/org/baseline" element={<BaselinePage />} />
         <Route path="/org/settings" element={!me ? null : me.role === "admin" ? <SettingsPage /> : <Navigate to="/org/bills" replace />} />

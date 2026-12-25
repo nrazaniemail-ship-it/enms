@@ -9,7 +9,7 @@ from sqlalchemy import create_engine, text
 
 from app.auth.models import SecurityEvent
 from app.config import get_settings
-from tests.dbutil import migration_url
+from tests.dbutil import as_tenant, migration_url
 from app.db import get_session
 from app.main import app
 from tests.test_enpi_import_api import H, client, xlsx  # noqa: F401
@@ -79,5 +79,6 @@ def test_migration_copies_existing_policies_into_history(tmp_path):
         c.execute(text("INSERT INTO tenant_policy VALUES (7, FALSE, 'Legacy reason text', 'olduser', '2026-01-02 03:04:05')"))
     command.upgrade(cfg, "head")
     with eng.connect() as c:
+        as_tenant(c, 7)
         row = c.execute(text("SELECT tenant_id, segregation_of_duties, reason, changed_by FROM tenant_policy_history")).one()
     assert (row[0], bool(row[1]), row[2], row[3]) == (7, False, "Legacy reason text", "olduser")

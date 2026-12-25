@@ -11,7 +11,7 @@ from sqlalchemy.pool import StaticPool
 from app import models  # noqa: F401
 from app.db import Base, get_session
 from app.main import app
-from tests.dbutil import make_engine, migration_url, release
+from tests.dbutil import make_engine, migration_url, prepare, release
 
 H = {"X-Tenant-ID": "1"}
 
@@ -22,7 +22,7 @@ def client(tmp_path, monkeypatch):
     from app.config import get_settings
     get_settings.cache_clear()
     eng = make_engine()
-    Base.metadata.create_all(eng)
+    prepare(eng)
     SL = sessionmaker(eng, expire_on_commit=False)
 
     def override():

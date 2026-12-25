@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from app.config import get_settings
-from app.db import get_session
+from app.db import bind_tenant, get_session
 from app.main import app
 from app.projects.audit import digest_of
 from app.projects.models import AuditPack
@@ -54,6 +54,7 @@ def test_signed_pack_is_valid_and_a_forged_database_edit_is_caught(client, monke
     assert status(client, made["id"])["signature_status"] == "valid"
     # attacker with FULL database access rewrites the content AND recomputes the digest...
     db = next(app.dependency_overrides[get_session]())
+    bind_tenant(db, 1)
     row = db.get(AuditPack, made["id"])
     row.content = {**row.content, "findings": [], "progress": {"done": 13, "total": 13}}
     row.digest = digest_of(row.content)
@@ -69,6 +70,7 @@ def test_a_signature_cannot_be_moved_to_another_pack(client, monkeypatch):  # no
     pid, a = make_pack(client)
     b = client.post(f"/v1/projects/{pid}/audit-packs", headers=ANA).json()
     db = next(app.dependency_overrides[get_session]())
+    bind_tenant(db, 1)
     ra, rb = db.get(AuditPack, a["id"]), db.get(AuditPack, b["id"])
     rb.content, rb.digest = ra.content, ra.digest                                   # same content and digest...
     rb.signature, rb.key_id = ra.signature, ra.key_id                               # ...and A's valid signature

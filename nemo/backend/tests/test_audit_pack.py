@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import select
 
 from app.config import get_settings
-from app.db import get_session
+from app.db import bind_tenant, get_session
 from app.main import app
 from app.projects.models import AuditPack, ProjectStep
 from tests.test_enpi_import_api import H, client  # noqa: F401
@@ -34,6 +34,7 @@ def _scenario(c):
     assert c.patch(f"/v1/projects/{pid}/steps/S02", headers=ANA, json={"status": "done"}).status_code == 200      # self-closed (policy off)
     assert c.post(f"/v1/enpi/baselines/{bid}/approve", headers=ANA).status_code == 200                              # self-approved
     db = next(app.dependency_overrides[get_session]())
+    bind_tenant(db, 1)
     db.scalar(select(ProjectStep).where(ProjectStep.project_id == pid, ProjectStep.code == "S06")).status = "done"   # legacy: closed, no evidence
     db.commit()
     return pid
@@ -74,6 +75,7 @@ def test_tampering_is_detected_and_packs_are_immutable_and_tenant_scoped(client)
     assert client.get(f"/v1/projects/{pid}/audit-packs", headers=OTHER).json() == []
     assert client.post(f"/v1/projects/{pid}/audit-packs", headers=OTHER).status_code == 404
     db = next(app.dependency_overrides[get_session]())
+    bind_tenant(db, 1)
     row = db.get(AuditPack, pack_id)
     row.content = {**row.content, "findings": []}                                         # someone quietly erases the findings
     db.commit()
@@ -87,3 +89,22 @@ def test_jalali_known_dates():
     from app.projects.jalali import to_jalali
     assert to_jalali(date(2026, 3, 21)) == (1405, 1, 1) and to_jalali(date(2026, 12, 24)) == (1405, 10, 3)
     assert to_jalali(date(2024, 3, 20)) == (1403, 1, 1) and to_jalali(date(2026, 3, 20)) == (1404, 12, 29)
+
+
+def test_pack_lists_non_routine_events_and_flags_self_approval_and_pending(client):  # noqa: F811
+    b = client.post("/v1/enpi/boundaries", headers=ANA, data={"code": "M", "name": "m", "carriers": "gas"}).json()["id"]
+    pid = client.post("/v1/projects", headers=ANA, json={"name": "Pack events", "standard": "iso-50006", "goal": "implementation"}).json()["id"]
+    ev = lambda note: client.post("/v1/enpi/events", headers=ANA, json={"boundary_id": b, "kind": "outage", "start_date": "2026-02-01",  # noqa: E731
+                                                                         "end_date": "2026-02-03", "handling": "exclude", "note": note}).json()["id"]
+    good, selfie, pending = ev("Refractory repair, approved."), ev("Self approved outage <b>x</b>."), ev("Waiting for a second person.")
+    client.put("/v1/policy", headers=ANA, json={"segregation_of_duties": False, "reason": "Single engineer on site."})
+    assert client.post(f"/v1/enpi/events/{selfie}/approve", headers=ANA).status_code == 200            # allowed only because the policy is off
+    assert client.post(f"/v1/enpi/events/{good}/approve", headers=BOB).status_code == 200
+    pk = client.post(f"/v1/projects/{pid}/audit-packs", headers=BOB).json()["id"]
+    c = client.get(f"/v1/audit-packs/{pk}", headers=BOB).json()["content"]
+    codes = {f["code"]: f for f in c["findings"]}
+    assert codes["SELF_APPROVED_EVENT"]["refs"] == [str(selfie)] and codes["PENDING_EVENTS"]["refs"] == [str(pending)]
+    assert set(codes["NON_ROUTINE_EVENTS_APPLIED"]["refs"]) == {str(good), str(selfie)}
+    assert [e["status"] for e in c["events"]] == ["approved", "approved", "pending"]
+    html = client.get(f"/v1/audit-packs/{pk}/html", headers=BOB).text
+    assert "رویدادهای غیرروتین" in html and "&lt;b&gt;x&lt;/b&gt;" in html and "<b>x</b>" not in html   # user text escaped here too

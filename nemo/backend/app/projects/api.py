@@ -10,7 +10,8 @@ from app.auth.core import Ctx, approver, reader, writer
 from app.auth.policy import sod_enabled
 from app.auth.models import utcnow
 from app.db import get_session
-from app.enpi.models import EnergyBaseline, EnergyBoundary, EnpiDefinition
+from app.enpi.models import (DataQualityResult, EnergyBaseline, EnergyBoundary, EnpiDefinition, EnpiUserNeed,
+                             VariableDefinition)
 from app.projects.models import OrgProject, ProjectEvidence, ProjectStep
 from app.standards import catalog, paths
 
@@ -62,7 +63,10 @@ def _signals(db: Session, tenant_id: int) -> dict[str, bool]:
         return db.scalar(select(model.id).where(model.tenant_id == tenant_id, *conds).limit(1)) is not None
     return {"boundary_exists": exists(EnergyBoundary), "enpi_defined": exists(EnpiDefinition),
             "baseline_validated": exists(EnergyBaseline, EnergyBaseline.status.in_(["validated", "approved"])),
-            "baseline_approved": exists(EnergyBaseline, EnergyBaseline.status == "approved")}
+            "baseline_approved": exists(EnergyBaseline, EnergyBaseline.status == "approved"),
+            "user_needs_defined": exists(EnpiUserNeed),
+            "variables_defined": exists(VariableDefinition, VariableDefinition.kind == "relevant_variable"),
+            "data_quality_recorded": exists(DataQualityResult)}
 
 
 def _own(db, project_id, tenant_id) -> OrgProject:

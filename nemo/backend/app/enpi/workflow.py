@@ -34,10 +34,14 @@ class BaselineReport:
 
 
 def build_baseline(df: pd.DataFrame, target: str, drivers: list[str], granularity: str = "daily",
-                   holdout_fraction: float = 0.2, policy: AcceptancePolicy | None = None) -> BaselineReport:
+                   holdout_fraction: float = 0.2, policy: AcceptancePolicy | None = None,
+                   excluded_dates: frozenset = frozenset()) -> BaselineReport:
+    """`excluded_dates`: days removed because of APPROVED non-routine events. They are not missing data, so they are
+    taken out of the expected-days count of the quality check (otherwise a legitimate exclusion would fail it)."""
     policy = policy or POLICIES[granularity]
     df = df.sort_index()
-    expected = (df.index.max() - df.index.min()).days + 1
+    lo, hi = df.index.min(), df.index.max()
+    expected = (hi - lo).days + 1 - sum(1 for d in excluded_dates if lo <= d <= hi)
     qual = [assess(df, c, expected) for c in [target, *drivers]]
     n_hold = int(len(df) * holdout_fraction) if len(df) >= 40 else 0
     train, hold = (df.iloc[:-n_hold], df.iloc[-n_hold:]) if n_hold else (df, None)

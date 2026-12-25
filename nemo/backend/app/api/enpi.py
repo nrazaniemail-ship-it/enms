@@ -13,8 +13,9 @@ from app.auth.core import Ctx, approver as approver_ctx, reader, tenant, writer
 from app.auth.policy import sod_enabled
 from app.config import get_settings
 from app.db import get_session
+from app.enpi import events as events_mod
 from app.enpi import importer, monitoring, template_builder, workflow
-from app.enpi.models import EnergyBaseline, EnergyBoundary, EnpiDefinition
+from app.enpi.models import DataQualityResult, EnergyBaseline, EnergyBoundary, EnpiDefinition
 
 log = logging.getLogger("enpi")
 router = APIRouter(prefix="/v1/enpi", tags=["enpi"])
@@ -34,11 +35,12 @@ async def _read(file: UploadFile):
     return df, issues
 
 
-def _owned(db: Session, model, row_id: int, tenant_id: int) -> None:
-    """404 (not 403) so another tenant's ids are not disclosed."""
+def _owned(db: Session, model, row_id: int, tenant_id: int):
+    """404 (not 403) so another tenant's ids are not disclosed. Returns the row."""
     row = db.get(model, row_id)
     if row is None or row.tenant_id != tenant_id:
         raise HTTPException(404, "not found")
+    return row
 
 
 EXPRESSION_TYPES = {"value", "ratio", "statistical_model", "engineering_model"}
@@ -104,11 +106,20 @@ async def validate_import(file: UploadFile, tenant_id: int = Depends(tenant)):
 
 @router.post("/baselines/fit")
 async def fit_only(file: UploadFile, target: str = Form(...), drivers: str = Form(...), granularity: str = Form("daily"),
-                   tenant_id: int = Depends(tenant)):
+                   boundary_id: int | None = Form(None), ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
+    """Preview only. With `boundary_id`, approved non-routine events of that boundary are applied to the training data."""
+    tenant_id = ctx.session.tenant_id
     df, issues = await _read(file)
     drv = [d.strip() for d in drivers.split(",") if d.strip()]
     _require_usable(df, target, drv, issues)
-    return {"report": workflow.build_baseline(df, target, drv, granularity).as_dict(), "issues": _issues(issues)}
+    ev_log, excluded = [], frozenset()
+    if boundary_id is not None:
+        _owned(db, EnergyBoundary, boundary_id, tenant_id)
+        df, ev_log, excluded = events_mod.apply_registered(db, tenant_id, boundary_id, df, target)
+        _require_usable(df, target, drv, issues)
+    rep = workflow.build_baseline(df, target, drv, granularity, excluded_dates=excluded)
+    rep.policy["non_routine_events"] = ev_log
+    return {"report": rep.as_dict(), "issues": _issues(issues)}
 
 
 @router.post("/boundaries", status_code=201)
@@ -140,11 +151,18 @@ async def fit_and_save(file: UploadFile, enpi_id: int = Form(...), target: str =
                        granularity: str = Form("daily"), 
                        ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
     tenant_id = ctx.session.tenant_id
-    _owned(db, EnpiDefinition, enpi_id, tenant_id)
+    definition = _owned(db, EnpiDefinition, enpi_id, tenant_id)
     df, issues = await _read(file)
     drv = [d.strip() for d in drivers.split(",") if d.strip()]
     _require_usable(df, target, drv, issues)
-    rep = workflow.build_baseline(df, target, drv, granularity)
+    df, ev_log, excluded = events_mod.apply_registered(db, tenant_id, definition.boundary_id, df, target)   # clause 9
+    _require_usable(df, target, drv, issues)
+    rep = workflow.build_baseline(df, target, drv, granularity, excluded_dates=excluded)
+    rep.policy["non_routine_events"] = ev_log                       # the adjustment is stored with the baseline, not hidden
+    for q in rep.quality:                                          # clause 5.6: keep the data-quality verdict that the baseline rested on
+        db.add(DataQualityResult(tenant_id=tenant_id, boundary_id=definition.boundary_id, column_code=q["column"],
+                                 period_start=df.index.min().date(), period_end=df.index.max().date(),
+                                 completeness=Decimal(str(round(q["completeness"], 4))), flags=list(q["flags"]), passed=bool(q["passed"])))
     b = workflow.save_baseline(db, tenant_id, enpi_id, rep, ctx.user.username)
     log.info("baseline saved", extra={"ctx": {"baseline_id": b.id, "status": b.status, "version": b.version}})
     return {"id": b.id, "version": b.version, "status": b.status, "accepted": rep.accepted}
@@ -194,10 +212,15 @@ async def compute_monitoring(file: UploadFile, baseline_id: int, price_irr_per_u
     if df.empty or missing:
         raise HTTPException(422, {"message": "file has no usable data for this baseline", "columns": missing,
                                   "issues": _issues(issues)})
+    boundary_id = db.get(EnpiDefinition, b.enpi_id).boundary_id
+    df, ev_log, _ = events_mod.apply_registered(db, tenant_id, boundary_id, df, b.target_code)         # clause 9
     try:
         out = monitoring.monitor(b.coefficients, b.metrics["rmse"], b.target_code, drivers, df, price)
     except ValueError:
         raise HTTPException(422, {"message": "no complete rows", "columns": [b.target_code, *drivers]})
+    out["events"] = ev_log
+    out["assumptions"]["non_routine_events_applied"] = any(x["status"] == "applied" for x in ev_log)
+    out["assumptions"]["non_routine_events_pending"] = sum(x["status"] == "pending_approval" for x in ev_log)
     out["baseline"] = dict(id=b.id, enpi_id=b.enpi_id, version=b.version, target=b.target_code, drivers=drivers,
                            approved_by=b.approved_by, period_start=str(b.period_start), period_end=str(b.period_end))
     out["computed_by"], out["computed_at"] = ctx.user.username, datetime.now(timezone.utc).isoformat()

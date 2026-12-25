@@ -16,7 +16,8 @@ from app.auth.core import Ctx, approver, reader
 from app.auth.models import utcnow
 from app.auth.policy import TenantPolicyHistory, sod_enabled
 from app.db import get_session
-from app.enpi.models import EnergyBaseline
+from app.enpi import events as events_mod
+from app.enpi.models import EnergyBaseline, NonRoutineEventRow
 from app.projects.jalali import fa_digits, jalali_str
 from app.projects import signing
 from app.projects.models import AuditPack, OrgProject, ProjectEvidence, ProjectStep
@@ -60,6 +61,13 @@ def build_content(db: Session, tenant_id: int, project: OrgProject, actor: str) 
             for h in db.scalars(select(TenantPolicyHistory).where(TenantPolicyHistory.tenant_id == tenant_id)
                                 .order_by(TenantPolicyHistory.id.desc()).limit(10))]
     sod = sod_enabled(db, tenant_id)
+    evs = [dict(id=e.id, boundary_id=e.boundary_id, kind=e.kind, start_date=str(e.start_date), end_date=str(e.end_date), handling=e.handling,
+                adjustment=float(e.adjustment) if e.adjustment is not None else None, status=events_mod.status_of(e), note=e.note,
+                created_by=e.created_by, approved_by=e.approved_by, reject_reason=e.reject_reason)
+           for e in db.scalars(select(NonRoutineEventRow).where(NonRoutineEventRow.tenant_id == tenant_id).order_by(NonRoutineEventRow.id).limit(100))]
+    self_ev = [str(e["id"]) for e in evs if e["status"] == "approved" and e["created_by"] and e["created_by"] == e["approved_by"]]
+    pend_ev = [str(e["id"]) for e in evs if e["status"] == "pending"]
+    adj_ev = [str(e["id"]) for e in evs if e["status"] == "approved"]
 
     def add(code, sev, text, refs=()):
         findings.append(dict(code=code, severity=sev, text=text, refs=list(refs)))
@@ -69,6 +77,12 @@ def build_content(db: Session, tenant_id: int, project: OrgProject, actor: str) 
         add("SELF_CLOSED", "major", "گامی که کارکننده‌اش خودش آن را بسته است (جداسازی وظایف رعایت نشده)", selfc)
     if self_appr:
         add("SELF_APPROVED_BASELINE", "major", "خط مبنای تأییدشده توسط سازندهٔ همان نسخه", [str(i) for i in self_appr])
+    if self_ev:
+        add("SELF_APPROVED_EVENT", "major", "رویداد غیرروتین تأییدشده توسط ثبت‌کنندهٔ همان رویداد (داده‌ها با تأیید مستقل تعدیل نشده‌اند)", self_ev)
+    if pend_ev:
+        add("PENDING_EVENTS", "warning", "رویداد غیرروتین منتظر تأیید؛ روی هیچ محاسبه‌ای اعمال نشده است", pend_ev)
+    if adj_ev:
+        add("NON_ROUTINE_EVENTS_APPLIED", "info", "رویدادهای غیرروتین تأییدشده که روی خط مبنا و پایش اعمال می‌شوند (فهرست کامل در بخش رویدادها)", adj_ev)
     if not sod:
         add("SEPARATION_OF_DUTIES_OFF", "warning", "جداسازی وظایف در حال حاضر برای این سازمان خاموش است")
     elif any(not h["segregation_of_duties"] for h in hist):
@@ -85,7 +99,7 @@ def build_content(db: Session, tenant_id: int, project: OrgProject, actor: str) 
                              target_date=str(project.target_date) if project.target_date else None,
                              template_version=project.template_version, created_by=project.created_by),
                 progress=dict(done=len(done) + len(na), total=len(out_steps)),
-                policy=dict(segregation_of_duties=sod, history=hist), steps=out_steps, baselines=baselines, findings=findings)
+                policy=dict(segregation_of_duties=sod, history=hist), steps=out_steps, baselines=baselines, events=evs, findings=findings)
 
 
 def _d(iso: str | None) -> str:
@@ -116,6 +130,10 @@ def render_html(pack_id: int, digest: str, integrity_ok: bool, c: dict, sig_stat
                  f"<td>{e(b['status'])}</td><td>{e(b['created_by'] or '—')}</td><td>{e(b['approved_by'] or '—')}</td></tr>" for b in c["baselines"])
     ph = "".join(f"<tr><td>{_dt(h['changed_at'])}</td><td>{e(h['changed_by'])}</td><td>{'روشن' if h['previous_value'] else 'خاموش'} ← "
                  f"{'روشن' if h['segregation_of_duties'] else 'خاموش'}</td><td>{e(h['reason'] or '—')}</td></tr>" for h in c["policy"]["history"]) or "<tr><td colspan=4>تغییری ثبت نشده</td></tr>"
+    evrows = "".join(f"<tr><td>{fa_digits(x['id'])}</td><td>{e(x['kind'])}</td><td>{_d(x['start_date'])} تا {_d(x['end_date'])}</td>"
+                     f"<td>{'حذف روزها' if x['handling'] == 'exclude' else 'تعدیل ' + e(str(x['adjustment'])) + ' در روز'}</td>"
+                     f"<td>{e(x['status'])}</td><td>{e(x['created_by'] or '—')}</td><td>{e(x['approved_by'] or '—')}</td><td>{e(x['note'] or '')}</td></tr>"
+                     for x in c.get("events", [])) or "<tr><td colspan=8>رویدادی ثبت نشده</td></tr>"
     return f"""<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>بستهٔ آمادگی ممیزی — {e(p['name'])}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>body{{font:14px/1.8 Vazirmatn,Tahoma,sans-serif;margin:24px;color:#1d2733}}h1{{font-size:20px}}h2{{font-size:16px;margin-top:24px;border-bottom:1px solid #ccd}}
@@ -133,6 +151,7 @@ table{{border-collapse:collapse;width:100%}}th,td{{border:1px solid #ccd;padding
 <h2>سیاست جداسازی وظایف: {'روشن' if c['policy']['segregation_of_duties'] else '<span class="bad">خاموش</span>'}</h2>
 <table><tr><th>زمان</th><th>توسط</th><th>تغییر</th><th>دلیل</th></tr>{ph}</table>
 <h2>گام‌ها و شواهد</h2><div style="overflow-x:auto"><table><tr><th>گام</th><th>بند</th><th>عنوان و یادداشت</th><th>وضعیت</th><th>کارکننده</th><th>بسته‌کننده</th><th>شواهد</th></tr>{''.join(rows)}</table></div>
+<h2>رویدادهای غیرروتین (دخالت‌های ثبت‌شده در داده)</h2><table><tr><th>شناسه</th><th>نوع</th><th>دوره</th><th>اعمال</th><th>وضعیت</th><th>ثبت‌کننده</th><th>تأییدکننده</th><th>توجیه</th></tr>{evrows}</table>
 <h2>نسخه‌های خط مبنا (۲۰ نسخهٔ آخر سازمان)</h2><table><tr><th>شناسه</th><th>نسخه</th><th>هدف</th><th>دورهٔ مبنا</th><th>وضعیت</th><th>سازنده</th><th>تأییدکننده</th></tr>{bl or '<tr><td colspan=7>—</td></tr>'}</table>
 </body></html>"""
 

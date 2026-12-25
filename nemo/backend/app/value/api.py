@@ -4,6 +4,7 @@ Realized value is the LOWER bound of the 95% interval of a statistically signifi
 claims more than the data supports. A report backs at most one realized entry, and realized periods of the same
 baseline may not overlap, so one saving cannot be counted twice."""
 from datetime import date
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
@@ -15,6 +16,7 @@ from app.auth.core import Ctx, approver, reader, writer
 from app.auth.models import utcnow
 from app.auth.policy import sod_enabled
 from app.db import get_session
+from app.enpi.models import EnpiValue
 from app.value.models import MonitoringReport, ValueEntry
 
 router = APIRouter(tags=["value"])
@@ -54,6 +56,10 @@ async def save_report(file: UploadFile, baseline_id: int = Form(...), price_irr_
                          created_by=ctx.user.username)
 
     db.add(r)
+    d = lambda x: Decimal(str(round(x, 4)))  # noqa: E731
+    db.add(EnpiValue(tenant_id=ctx.session.tenant_id, enpi_id=b.enpi_id, baseline_id=b.id, period_start=r.period_start,
+                     period_end=r.period_end, actual=d(t["actual"]), expected=d(t["expected"]), change=d(t["saving"]),
+                     change_low=d(t["saving_low"]), change_high=d(t["saving_high"]), inputs_hash=sha))
     db.commit()
     return _report_row(r)
 

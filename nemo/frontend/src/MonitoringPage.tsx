@@ -12,8 +12,8 @@ type Result = {
   period: [string, string]; days: number; skipped_rows: number; computed_by: string;
   totals: { saving: number; saving_low: number; saving_high: number; saving_pct: number | null; verdict: string;
     saving_irr: number; saving_irr_low: number; saving_irr_high: number };
-  alerts: Alert_[]; series: { date: string; cusum: number }[];
-  assumptions: { price_irr_per_unit: string; excludes: string[]; cusum_k: number; cusum_h: number; interval: string };
+  alerts: Alert_[]; series: { date: string; cusum: number }[]; events: { status: string }[];
+  assumptions: { non_routine_events_applied: boolean; non_routine_events_pending: number; price_irr_per_unit: string; excludes: string[]; cusum_k: number; cusum_h: number; interval: string };
   baseline: { id: number; version: number; target: string; approved_by: string };
 };
 const fa = (v: number, d = 0) => v.toLocaleString("fa-IR", { maximumFractionDigits: d });
@@ -127,7 +127,8 @@ export function MonitoringPage() {
             <li>قیمت: {res.assumptions.price_irr_per_unit} ریال به‌ازای هر واحد.</li>
             <li>بازه: ۱٫۹۶ × RMSE × √روز؛ خطاهای روزانه مستقل فرض شده‌اند.</li>
             <li>انحراف پایدار: CUSUM جدولی با k={fa(res.assumptions.cusum_k, 1)} و h={fa(res.assumptions.cusum_h, 1)} برابر RMSE.</li>
-            <li>شامل نیست: {res.assumptions.excludes.join("، ")}؛ رویدادهای غیرروتین اعمال نشده.</li></ul>} />
+            <li>شامل نیست: {res.assumptions.excludes.join("، ")}.</li>
+            <li>رویدادهای غیرروتین: {res.assumptions.non_routine_events_applied ? `${fa(res.events.filter((e) => e.status === "applied").length)} رویداد تأییدشده اعمال شد` : "هیچ رویداد تأییدشده‌ای اعمال نشد"}{res.assumptions.non_routine_events_pending ? ` — ${fa(res.assumptions.non_routine_events_pending)} رویداد منتظر تأیید است و اعمال نشد` : ""}.</li></ul>} />
         </>)}
       </ProCard>
     </PageContainer>
