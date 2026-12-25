@@ -11,11 +11,16 @@ jobs:
           for f in backend/app/main.py backend/app/api/enpi.py backend/app/auth/api.py backend/app/projects/api.py backend/alembic/versions/0014_row_level_security.py; do
             test -f "$f" || { echo "MISSING FILE: $f"; exit 1; }
           done
+          echo "commit: $(git rev-parse --short HEAD) | $(git log -1 --format=%s)"
           echo "include_router lines in main.py: $(grep -c include_router backend/app/main.py)"
+          grep -n "include_router" backend/app/main.py || true
+          echo "files per backend/app sub-folder:"; git ls-files backend/app | cut -d/ -f3 | sort | uniq -c | sort -rn | head -15
+          echo "any OTHER top-level 'app' that could shadow backend/app:"; git ls-files | grep -E "^(app|backend/app/app)/" | head -5 || true
+          echo "workflows present:"; ls .github/workflows
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -e "backend[dev]"
-      - run: cd backend && python -c "import app.main as m; print(m.__file__, len(m.app.openapi()['paths']), 'API paths')"
+      - run: cd backend && python -c "import app.main as m; import sys; print(m.__file__, len(m.app.openapi()['paths']), 'API paths'); print('sys.path[:3] =', sys.path[:3])"
       - run: cd backend && python -m pytest -ra
 
   test-postgres:            # the deployment target: same tests, real PostgreSQL (schema is rebuilt per test)
@@ -37,9 +42,14 @@ jobs:
           for f in backend/app/main.py backend/app/api/enpi.py backend/app/auth/api.py backend/app/projects/api.py backend/alembic/versions/0014_row_level_security.py; do
             test -f "$f" || { echo "MISSING FILE: $f"; exit 1; }
           done
+          echo "commit: $(git rev-parse --short HEAD) | $(git log -1 --format=%s)"
           echo "include_router lines in main.py: $(grep -c include_router backend/app/main.py)"
+          grep -n "include_router" backend/app/main.py || true
+          echo "files per backend/app sub-folder:"; git ls-files backend/app | cut -d/ -f3 | sort | uniq -c | sort -rn | head -15
+          echo "any OTHER top-level 'app' that could shadow backend/app:"; git ls-files | grep -E "^(app|backend/app/app)/" | head -5 || true
+          echo "workflows present:"; ls .github/workflows
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -e "backend[dev,postgres]"
-      - run: cd backend && python -c "import app.main as m; print(m.__file__, len(m.app.openapi()['paths']), 'API paths')"
+      - run: cd backend && python -c "import app.main as m; import sys; print(m.__file__, len(m.app.openapi()['paths']), 'API paths'); print('sys.path[:3] =', sys.path[:3])"
       - run: cd backend && python -m pytest -ra
