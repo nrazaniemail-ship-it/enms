@@ -1,0 +1,51 @@
+name: nemo-ci
+# Nemo lives in the nemo/ sub-folder of this repository (the repository root belongs to the Pishran project).
+on:
+  push:
+    paths: ["nemo/**", ".github/workflows/nemo-ci.yml"]
+  pull_request:
+    paths: ["nemo/**", ".github/workflows/nemo-ci.yml"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: nemo/backend
+
+jobs:
+  test-sqlite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout inventory (fails early with a clear message if files are missing)
+        working-directory: .
+        run: |
+          echo "commit: $(git rev-parse --short HEAD) | $(git log -1 --format=%s)"
+          for f in nemo/backend/app/main.py nemo/backend/app/api/enpi.py nemo/backend/app/auth/api.py nemo/backend/alembic/versions/0014_row_level_security.py; do
+            test -f "$f" || { echo "MISSING FILE: $f"; exit 1; }
+          done
+          echo "include_router lines in nemo main.py: $(grep -c include_router nemo/backend/app/main.py)"
+          echo "nemo files tracked: $(git ls-files nemo | wc -l)"
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e ".[dev]"
+      - run: python -c "import app.main as m, sys; print(m.__file__, len(m.app.openapi()['paths']), 'API paths')"
+      - run: python -m pytest -ra
+
+  test-postgres:            # the deployment target: same tests on a real PostgreSQL (schema rebuilt per test)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_USER: nemo, POSTGRES_PASSWORD: nemo_test, POSTGRES_DB: nemo_test}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nemo" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NEMO_TEST_DATABASE_URL: postgresql+psycopg://nemo:nemo_test@localhost:5432/nemo_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e ".[dev,postgres]"
+      - run: python -c "import app.main as m, sys; print(m.__file__, len(m.app.openapi()['paths']), 'API paths')"
+      - run: python -m pytest -ra
