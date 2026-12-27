@@ -34,10 +34,14 @@ class BaselineReport:
 
 
 def build_baseline(df: pd.DataFrame, target: str, drivers: list[str], granularity: str = "daily",
-                   holdout_fraction: float = 0.2, policy: AcceptancePolicy | None = None) -> BaselineReport:
+                   holdout_fraction: float = 0.2, policy: AcceptancePolicy | None = None,
+                   excluded_dates: frozenset = frozenset()) -> BaselineReport:
+    """`excluded_dates`: days removed because of APPROVED non-routine events. They are not missing data, so they are
+    taken out of the expected-days count of the quality check (otherwise a legitimate exclusion would fail it)."""
     policy = policy or POLICIES[granularity]
     df = df.sort_index()
-    expected = (df.index.max() - df.index.min()).days + 1
+    lo, hi = df.index.min(), df.index.max()
+    expected = (hi - lo).days + 1 - sum(1 for d in excluded_dates if lo <= d <= hi)
     qual = [assess(df, c, expected) for c in [target, *drivers]]
     n_hold = int(len(df) * holdout_fraction) if len(df) >= 40 else 0
     train, hold = (df.iloc[:-n_hold], df.iloc[-n_hold:]) if n_hold else (df, None)
@@ -73,12 +77,19 @@ def save_baseline(db: Session, tenant_id: int, enpi_id: int, report: BaselineRep
     return b
 
 
-def approve_baseline(db: Session, tenant_id: int, baseline_id: int, approver: str) -> EnergyBaseline:
+class SeparationOfDuties(PermissionError):
+    """The approver is the person who created the item."""
+
+
+def approve_baseline(db: Session, tenant_id: int, baseline_id: int, approver: str,
+                     enforce_sod: bool = False) -> EnergyBaseline:
     b = db.scalar(select(EnergyBaseline).where(EnergyBaseline.id == baseline_id, EnergyBaseline.tenant_id == tenant_id))
     if b is None:
         raise LookupError("baseline not found")
     if b.status != "validated":
         raise ValueError(f"only a validated baseline can be approved (status={b.status})")
+    if enforce_sod and b.created_by == approver:
+        raise SeparationOfDuties("separation_of_duties")
     for old in db.scalars(select(EnergyBaseline).where(EnergyBaseline.tenant_id == tenant_id, EnergyBaseline.enpi_id == b.enpi_id,
                                                        EnergyBaseline.status == "approved")):
         old.status = "superseded"

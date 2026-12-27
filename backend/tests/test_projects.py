@@ -55,9 +55,16 @@ def test_project_rules(client):  # noqa: F811
 def test_dependencies_and_signals(client):  # noqa: F811
     pid = client.post("/v1/projects", headers=H, json=NEW).json()["id"]
     url = lambda c: f"/v1/projects/{pid}/steps/{c}"  # noqa: E731
+
+    def evidence(code):
+        r = client.post(f"/v1/projects/{pid}/steps/{code}/evidence", headers=H, json={"kind": "document", "title": "doc", "reference": "DOC-1"})
+        assert r.status_code == 201
+
     blocked = client.patch(url("S03"), headers=H, json={"status": "done"})
     assert blocked.status_code == 409 and blocked.json()["detail"]["unmet"] == ["S02"]
+    evidence("S02")
     assert client.patch(url("S02"), headers=H, json={"status": "done", "note": "ok"}).status_code == 200
+    evidence("S03")
     assert client.patch(url("S03"), headers=H, json={"status": "done"}).status_code == 200
     assert client.patch(url("S03"), headers=H, json={"status": "bogus"}).status_code == 422
     assert client.patch(url("S03"), headers=OTHER, json={"status": "done"}).status_code == 404

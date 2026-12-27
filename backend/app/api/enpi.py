@@ -1,3 +1,4 @@
+import hashlib
 import io
 import logging
 from datetime import datetime, timezone
@@ -9,29 +10,37 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.core import Ctx, approver as approver_ctx, reader, tenant, writer
+from app.auth.policy import sod_enabled
 from app.config import get_settings
 from app.db import get_session
+from app.enpi import events as events_mod
 from app.enpi import importer, monitoring, template_builder, workflow
-from app.enpi.models import EnergyBaseline, EnergyBoundary, EnpiDefinition
+from app.enpi.models import DataQualityResult, EnergyBaseline, EnergyBoundary, EnpiDefinition
 
 log = logging.getLogger("enpi")
 router = APIRouter(prefix="/v1/enpi", tags=["enpi"])
 
 
-async def _read(file: UploadFile):
+async def _read_hashed(file: UploadFile):
     limit = get_settings().max_upload_mb * 1024 * 1024
     data = await file.read(limit + 1)
     if len(data) > limit:
         raise HTTPException(413, "file too large")
     df, issues = importer.read_daily(io.BytesIO(data))
+    return df, issues, hashlib.sha256(data).hexdigest()
+
+
+async def _read(file: UploadFile):
+    df, issues, _ = await _read_hashed(file)
     return df, issues
 
 
-def _owned(db: Session, model, row_id: int, tenant_id: int) -> None:
-    """404 (not 403) so another tenant's ids are not disclosed."""
+def _owned(db: Session, model, row_id: int, tenant_id: int):
+    """404 (not 403) so another tenant's ids are not disclosed. Returns the row."""
     row = db.get(model, row_id)
     if row is None or row.tenant_id != tenant_id:
         raise HTTPException(404, "not found")
+    return row
 
 
 EXPRESSION_TYPES = {"value", "ratio", "statistical_model", "engineering_model"}
@@ -97,11 +106,20 @@ async def validate_import(file: UploadFile, tenant_id: int = Depends(tenant)):
 
 @router.post("/baselines/fit")
 async def fit_only(file: UploadFile, target: str = Form(...), drivers: str = Form(...), granularity: str = Form("daily"),
-                   tenant_id: int = Depends(tenant)):
+                   boundary_id: int | None = Form(None), ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
+    """Preview only. With `boundary_id`, approved non-routine events of that boundary are applied to the training data."""
+    tenant_id = ctx.session.tenant_id
     df, issues = await _read(file)
     drv = [d.strip() for d in drivers.split(",") if d.strip()]
     _require_usable(df, target, drv, issues)
-    return {"report": workflow.build_baseline(df, target, drv, granularity).as_dict(), "issues": _issues(issues)}
+    ev_log, excluded = [], frozenset()
+    if boundary_id is not None:
+        _owned(db, EnergyBoundary, boundary_id, tenant_id)
+        df, ev_log, excluded = events_mod.apply_registered(db, tenant_id, boundary_id, df, target)
+        _require_usable(df, target, drv, issues)
+    rep = workflow.build_baseline(df, target, drv, granularity, excluded_dates=excluded)
+    rep.policy["non_routine_events"] = ev_log
+    return {"report": rep.as_dict(), "issues": _issues(issues)}
 
 
 @router.post("/boundaries", status_code=201)
@@ -133,11 +151,18 @@ async def fit_and_save(file: UploadFile, enpi_id: int = Form(...), target: str =
                        granularity: str = Form("daily"), 
                        ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
     tenant_id = ctx.session.tenant_id
-    _owned(db, EnpiDefinition, enpi_id, tenant_id)
+    definition = _owned(db, EnpiDefinition, enpi_id, tenant_id)
     df, issues = await _read(file)
     drv = [d.strip() for d in drivers.split(",") if d.strip()]
     _require_usable(df, target, drv, issues)
-    rep = workflow.build_baseline(df, target, drv, granularity)
+    df, ev_log, excluded = events_mod.apply_registered(db, tenant_id, definition.boundary_id, df, target)   # clause 9
+    _require_usable(df, target, drv, issues)
+    rep = workflow.build_baseline(df, target, drv, granularity, excluded_dates=excluded)
+    rep.policy["non_routine_events"] = ev_log                       # the adjustment is stored with the baseline, not hidden
+    for q in rep.quality:                                          # clause 5.6: keep the data-quality verdict that the baseline rested on
+        db.add(DataQualityResult(tenant_id=tenant_id, boundary_id=definition.boundary_id, column_code=q["column"],
+                                 period_start=df.index.min().date(), period_end=df.index.max().date(),
+                                 completeness=Decimal(str(round(q["completeness"], 4))), flags=list(q["flags"]), passed=bool(q["passed"])))
     b = workflow.save_baseline(db, tenant_id, enpi_id, rep, ctx.user.username)
     log.info("baseline saved", extra={"ctx": {"baseline_id": b.id, "status": b.status, "version": b.version}})
     return {"id": b.id, "version": b.version, "status": b.status, "accepted": rep.accepted}
@@ -147,9 +172,12 @@ async def fit_and_save(file: UploadFile, enpi_id: int = Form(...), target: str =
 def approve(baseline_id: int, ctx: Ctx = Depends(approver_ctx),
             db: Session = Depends(get_session)):
     try:
-        b = workflow.approve_baseline(db, ctx.session.tenant_id, baseline_id, ctx.user.username)
+        b = workflow.approve_baseline(db, ctx.session.tenant_id, baseline_id, ctx.user.username,
+                                     enforce_sod=sod_enabled(db, ctx.session.tenant_id))
     except LookupError:
         raise HTTPException(404, "baseline not found")
+    except workflow.SeparationOfDuties:
+        raise HTTPException(403, "separation_of_duties")
     except ValueError as e:
         raise HTTPException(409, str(e))
     return {"id": b.id, "status": b.status, "approved_by": b.approved_by}
@@ -163,11 +191,9 @@ def download_template():
                     headers={"Content-Disposition": 'attachment; filename="nemo-daily-data-template.xlsx"'})
 
 
-@router.post("/monitoring")
-async def monitor_consumption(file: UploadFile, baseline_id: int = Form(...), price_irr_per_unit: str = Form(...),
-                              ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
-    """Compare a reporting-period file with an APPROVED baseline. Computes only; nothing is stored yet.
-    The price is an explicit user assumption (Rial per unit of the target) and is echoed back in the result."""
+async def compute_monitoring(file: UploadFile, baseline_id: int, price_irr_per_unit: str, ctx: Ctx, db: Session):
+    """Shared by the preview and the saved report so both run exactly the same calculation.
+    Returns (result, baseline, price, sha256 of the uploaded file)."""
     tenant_id = ctx.session.tenant_id
     try:
         price = Decimal(price_irr_per_unit)
@@ -181,16 +207,30 @@ async def monitor_consumption(file: UploadFile, baseline_id: int = Form(...), pr
     if b.status != "approved":
         raise HTTPException(409, "monitoring uses an approved baseline only")
     drivers = [k for k in b.coefficients if k != "const"]
-    df, issues = await _read(file)
+    df, issues, sha = await _read_hashed(file)
     missing = [c for c in [b.target_code, *drivers] if c not in df or df[c].notna().sum() == 0]
     if df.empty or missing:
         raise HTTPException(422, {"message": "file has no usable data for this baseline", "columns": missing,
                                   "issues": _issues(issues)})
+    boundary_id = db.get(EnpiDefinition, b.enpi_id).boundary_id
+    df, ev_log, _ = events_mod.apply_registered(db, tenant_id, boundary_id, df, b.target_code)         # clause 9
     try:
         out = monitoring.monitor(b.coefficients, b.metrics["rmse"], b.target_code, drivers, df, price)
     except ValueError:
         raise HTTPException(422, {"message": "no complete rows", "columns": [b.target_code, *drivers]})
+    out["events"] = ev_log
+    out["assumptions"]["non_routine_events_applied"] = any(x["status"] == "applied" for x in ev_log)
+    out["assumptions"]["non_routine_events_pending"] = sum(x["status"] == "pending_approval" for x in ev_log)
     out["baseline"] = dict(id=b.id, enpi_id=b.enpi_id, version=b.version, target=b.target_code, drivers=drivers,
                            approved_by=b.approved_by, period_start=str(b.period_start), period_end=str(b.period_end))
     out["computed_by"], out["computed_at"] = ctx.user.username, datetime.now(timezone.utc).isoformat()
+    return out, b, price, sha
+
+
+@router.post("/monitoring")
+async def monitor_consumption(file: UploadFile, baseline_id: int = Form(...), price_irr_per_unit: str = Form(...),
+                              ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
+    """Preview: compare a reporting-period file with an APPROVED baseline. Nothing is stored.
+    The price is an explicit user assumption (Rial per unit of the target) and is echoed back in the result."""
+    out, *_ = await compute_monitoring(file, baseline_id, price_irr_per_unit, ctx, db)
     return out
