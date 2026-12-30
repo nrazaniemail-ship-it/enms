@@ -174,19 +174,22 @@ def test_quality_history_and_traceable_enpi_values(client):  # noqa: F811
     assert client.get(f"/v1/enpi/definitions/{d}/values", headers=OTHER).status_code == 404
 
 
-def test_path_v2_points_at_real_tools_and_the_system_sees_the_facts(client):  # noqa: F811
-    assert paths.ISO_50006["version"] == 2
+def test_path_v3_points_at_real_tools_and_the_system_sees_the_facts(client):  # noqa: F811
+    assert paths.ISO_50006["version"] == 3
     pid = client.post("/v1/projects", headers=H, json={"name": "ISO 50006", "standard": "iso-50006", "goal": "implementation"}).json()
     steps = lambda: {s["code"]: s for s in client.get(f"/v1/projects/{pid['id']}", headers=H).json()["steps"]}  # noqa: E731
     s = steps()
-    assert client.get(f"/v1/projects/{pid['id']}", headers=H).json()["template_version"] == 2
-    assert [s[c]["route"] for c in ("S02", "S05", "S06", "S11")] == ["/org/registers#needs", "/org/registers#variables", "/org/import", "/org/registers#events"]
-    assert not any(s[c]["suggested_done"] for c in ("S02", "S05", "S06"))
+    assert client.get(f"/v1/projects/{pid['id']}", headers=H).json()["template_version"] == 3
+    assert [s[c]["route"] for c in ("S02", "S04", "S05", "S06", "S11")] == ["/org/registers#needs", "/org/registers#flows", "/org/registers#variables",
+                                                                         "/org/import", "/org/registers#events"]
+    assert not any(s[c]["suggested_done"] for c in ("S02", "S04", "S05", "S06"))
     client.post("/v1/enpi/user-needs", headers=H, json={"role": "operator", "decision": "Decide whether to re-tune burners.", "frequency": "daily"})
     client.post("/v1/enpi/variables", headers=H, json={"code": "slab_t", "name": "Slab tonnage", "kind": "relevant_variable"})
     b, d = _setup(client)
     client.post("/v1/enpi/baselines", headers=H, files={"file": ("a.xlsx", xlsx(plate_mill_daily(180, seed=1)))},
                 data={"enpi_id": d, "target": "gas_m3", "drivers": DRV})
+    client.post("/v1/enpi/flows", headers=H, json={"boundary_id": b, "carrier": "gas", "name": "Reheating furnace burners", "kind": "use",
+                                                    "unit": "m3", "annual_quantity": "1200000", "method": "estimated"})
     s = steps()
-    assert all(s[c]["suggested_done"] for c in ("S02", "S05", "S06"))                                   # suggested, still a person's decision
-    assert all(s[c]["status"] == "todo" for c in ("S02", "S05", "S06"))
+    assert all(s[c]["suggested_done"] for c in ("S02", "S04", "S05", "S06"))                           # suggested, still a person's decision
+    assert all(s[c]["status"] == "todo" for c in ("S02", "S04", "S05", "S06"))

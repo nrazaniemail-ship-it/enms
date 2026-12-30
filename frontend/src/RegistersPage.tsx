@@ -29,6 +29,13 @@ async function send(path: string, method: string, body?: object, okMsg = "ثبت
 }
 const fetchRows = async (path: string) => { const r = await api(path); if (r.status === 401) window.location.assign("/login"); return { data: r.ok ? await r.json() : [], success: r.ok }; };
 
+type Flow = { id: number; boundary_id: number; carrier: string; name: string; kind: "input" | "use" | "recovered"; unit: string; annual_quantity: number;
+  method: string; meter_ref: string | null; status: string; retire_reason: string | null };
+type Balance = { boundary_id: number; carrier: string; unit: string | null; input: number; use: number; recovered: number; unaccounted: number | null;
+  unaccounted_pct: number | null; status: string };
+const FKIND = { input: "ورودی", use: "مصرف‌کننده", recovered: "بازیافت" };
+const FMETHOD = { metered: "اندازه‌گیری‌شده", calculated: "محاسبه‌شده", estimated: "برآوردی" };
+const nf = (v: number | null, d = 0) => (v == null ? "—" : v.toLocaleString("fa-IR", { maximumFractionDigits: d }));
 type Need = { id: number; role: keyof typeof ROLE; decision: string; frequency: keyof typeof FREQ; preferred_form: string | null; created_by: string | null };
 type Var = { id: number; code: string; name: string; kind: keyof typeof KIND; unit: string | null; status: string; status_note: string | null; used_in_approved_baseline: boolean };
 type Ev = { id: number; kind: keyof typeof EKIND; start_date: string; end_date: string; handling: string; adjustment: number | null; status: string; note: string; created_by: string | null; approved_by: string | null; reject_reason: string | null };
@@ -118,6 +125,53 @@ function Events() {
   );
 }
 
+function Flows() {
+  const t = useRef<ActionType>();
+  const [bounds, setBounds] = useState<{ id: number; name: string; carriers: string[] }[]>([]);
+  const [data, setData] = useState<{ flows: Flow[]; balances: Balance[]; note: string }>({ flows: [], balances: [], note: "" });
+  const [bid, setBid] = useState<number>();
+  useEffect(() => { api("/v1/enpi/boundaries").then((r) => (r.ok ? r.json() : [])).then(setBounds); }, []);
+  const bname = (id: number) => bounds.find((b) => b.id === id)?.name ?? `#${id}`;
+  const carriers = bounds.find((b) => b.id === bid)?.carriers ?? [];
+  return (
+    <>
+      <Alert type="info" showIcon style={{ marginBottom: 12 }} message="موازنه: ورودی − مصرف‌کننده‌ها − بازیافت = بی‌حساب"
+        description={`${data.note || ""} واحدهای مختلف یک حامل با هم جمع نمی‌شوند و موازنه «ناممکن» می‌شود.`} />
+      <ProTable<Balance> headerTitle="موازنهٔ هر مرز و حامل (فقط جریان‌های فعال)" search={false} options={false} pagination={false} rowKey={(b) => `${b.boundary_id}${b.carrier}`}
+        dataSource={data.balances} scroll={{ x: true }} style={{ marginBottom: 16 }} locale={{ emptyText: "هنوز جریانی ثبت نشده" }}
+        columns={[{ title: "مرز", render: (_, b) => bname(b.boundary_id) }, { title: "حامل", dataIndex: "carrier" }, { title: "واحد", render: (_, b) => b.unit ?? "—" },
+          { title: "ورودی", render: (_, b) => nf(b.input) }, { title: "مصرف", render: (_, b) => nf(b.use) }, { title: "بازیافت", render: (_, b) => nf(b.recovered) },
+          { title: "بی‌حساب", render: (_, b) => nf(b.unaccounted) }, { title: "سهم بی‌حساب", render: (_, b) => (b.unaccounted_pct == null ? "—" : `${nf(b.unaccounted_pct * 100, 1)}٪`) },
+          { title: "وضعیت", render: (_, b) => <Tag color={b.status === "ok" ? "green" : "orange"}>{b.status === "ok" ? "قابل محاسبه" : b.status === "mixed_units" ? "واحد ناهمسان" : "بدون ورودی"}</Tag> }]} />
+      <ProTable<Flow> actionRef={t} rowKey="id" search={false} options={false} pagination={false} scroll={{ x: true }} headerTitle="جریان‌های انرژی (مقدار سالانه)"
+        request={async () => { const r = await api("/v1/enpi/flows"); const d = r.ok ? await r.json() : { flows: [], balances: [], note: "" }; setData(d); return { data: d.flows, success: r.ok }; }}
+        toolBarRender={() => [
+          <ModalForm<{ boundary_id: number; carrier: string; name: string; kind: string; unit: string; annual_quantity: number; method: string; meter_ref?: string }> key="f" title="جریان جدید"
+            trigger={<Button type="primary" icon={<PlusOutlined />}>جریان جدید</Button>} initialValues={{ method: "estimated" }} modalProps={{ destroyOnClose: true }}
+            onValuesChange={(c) => c.boundary_id && setBid(c.boundary_id)}
+            onFinish={async (v) => { const ok = await send("/v1/enpi/flows", "POST", { ...v, annual_quantity: String(v.annual_quantity) }); if (ok) t.current?.reload(); return ok; }}>
+            <ProFormSelect name="boundary_id" label="مرز شاخص" options={bounds.map((b) => ({ value: b.id, label: b.name }))} rules={[{ required: true }]} />
+            <ProFormSelect name="carrier" label="حامل (از حامل‌های همان مرز)" options={carriers.map((c) => ({ value: c, label: c }))} rules={[{ required: true }]} />
+            <ProFormText name="name" label="نام جریان (مثلاً مشعل‌های کورهٔ پیش‌گرم)" rules={[{ required: true, min: 2 }]} />
+            <ProFormSelect name="kind" label="نوع" options={opts(FKIND)} rules={[{ required: true }]} />
+            <ProFormText name="unit" label="واحد (مثلاً m3 یا kWh)" fieldProps={{ dir: "ltr" }} rules={[{ required: true }]} />
+            <ProFormDigit name="annual_quantity" label="مقدار سالانه" min={0.001} fieldProps={{ controls: false, precision: 3 }} rules={[{ required: true }]} />
+            <ProFormSelect name="method" label="روش به‌دست‌آوردن مقدار" options={opts(FMETHOD)} rules={[{ required: true }]} />
+            <ProFormText name="meter_ref" label="شمارندهٔ مرجع (برای «اندازه‌گیری‌شده» الزامی است)" fieldProps={{ dir: "ltr" }} />
+          </ModalForm>]}
+        columns={[{ title: "مرز", render: (_, f) => bname(f.boundary_id) }, { title: "حامل", dataIndex: "carrier" }, { title: "نام", dataIndex: "name" },
+          { title: "نوع", render: (_, f) => FKIND[f.kind] }, { title: "مقدار سالانه", render: (_, f) => `${nf(f.annual_quantity, 3)} ${f.unit}` },
+          { title: "روش", render: (_, f) => <>{FMETHOD[f.method as keyof typeof FMETHOD]}{f.meter_ref ? <span dir="ltr"> · {f.meter_ref}</span> : null}</> },
+          { title: "وضعیت", render: (_, f) => (f.status === "active" ? <Tag color="green">فعال</Tag> : <Tag>بازنشسته: {f.retire_reason}</Tag>) },
+          { title: "", render: (_, f) => f.status === "active" && (
+            <ModalForm<{ reason: string }> title="بازنشسته‌کردن جریان" trigger={<Button size="small">بازنشسته</Button>} modalProps={{ destroyOnClose: true }}
+              onFinish={async (v) => { const ok = await send(`/v1/enpi/flows/${f.id}/retire`, "POST", v, "بازنشسته شد؛ در سابقه می‌ماند"); if (ok) t.current?.reload(); return ok; }}>
+              <ProFormTextArea name="reason" label="دلیل (مثلاً تجهیز تعویض و دوباره اندازه‌گیری شد)" rules={[{ required: true, min: 5 }]} />
+            </ModalForm>) }]} />
+    </>
+  );
+}
+
 export function RegistersPage() {
   const { hash } = useLocation();
   const navigate = useNavigate();
@@ -126,6 +180,7 @@ export function RegistersPage() {
     <PageContainer title="ثبت‌های ISO 50006">
       <Tabs activeKey={key} onChange={(k) => navigate(`#${k}`, { replace: true })} items={[
         { key: "needs", label: "نیاز کاربران شاخص (۵٫۲)", children: <Needs /> },
+        { key: "flows", label: "جریان‌های انرژی (۵٫۴)", children: <Flows /> },
         { key: "variables", label: "متغیرها (۵٫۵)", children: <Variables /> },
         { key: "events", label: "رویدادهای غیرروتین (۹)", children: <Events /> }]} />
     </PageContainer>

@@ -12,6 +12,8 @@ def test_migration_list_equals_the_tenant_tables_in_the_models():
     from app.enpi import models as _e  # noqa: F401
     from app.projects import models as _pr  # noqa: F401
     from app.value import models as _v  # noqa: F401
-    frozen = runpy.run_path(str(Path(__file__).parent.parent / "alembic" / "versions" / "0014_row_level_security.py"))["TABLES"]
+    frozen = []
+    for mig in sorted((Path(__file__).parent.parent / "alembic" / "versions").glob("*.py")):
+        frozen += runpy.run_path(str(mig)).get("TABLES", [])          # 0014 and every later migration that installs RLS
     assert sorted(frozen) == rls.tenant_tables(Base.metadata), (
-        "a tenant_id table was added/removed: add a NEW migration that enables RLS for it (never edit 0014)")
+        "a tenant_id table was added/removed: add a NEW migration that enables RLS for it (never edit one that already ran)")

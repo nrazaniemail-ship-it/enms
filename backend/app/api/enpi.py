@@ -14,7 +14,7 @@ from app.auth.policy import sod_enabled
 from app.config import get_settings
 from app.db import get_session
 from app.enpi import events as events_mod
-from app.enpi import importer, monitoring, template_builder, workflow
+from app.enpi import importer, indicators as indicators_mod, monitoring, template_builder, workflow
 from app.enpi.models import DataQualityResult, EnergyBaseline, EnergyBoundary, EnpiDefinition
 
 log = logging.getLogger("enpi")
@@ -225,6 +225,37 @@ async def compute_monitoring(file: UploadFile, baseline_id: int, price_irr_per_u
                            approved_by=b.approved_by, period_start=str(b.period_start), period_end=str(b.period_end))
     out["computed_by"], out["computed_at"] = ctx.user.username, datetime.now(timezone.utc).isoformat()
     return out, b, price, sha
+
+
+@router.post("/indicators")
+async def enpi_indicators(file: UploadFile, baseline_id: int = Form(...), denominator: str = Form(...), period: str = Form("month"),
+                          ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
+    """Simple ratio, model-expected ratio and performance index per week/month, against an APPROVED baseline.
+    Approved non-routine events are applied exactly as in monitoring. Nothing is stored."""
+    tenant_id = ctx.session.tenant_id
+    b = db.get(EnergyBaseline, baseline_id)
+    if b is None or b.tenant_id != tenant_id:
+        raise HTTPException(404, "not found")
+    if b.status != "approved":
+        raise HTTPException(409, "indicators use an approved baseline only")
+    if period not in ("week", "month"):
+        raise HTTPException(422, "period must be week or month")
+    if denominator == b.target_code:
+        raise HTTPException(422, "the denominator must differ from the target")
+    drivers = [k for k in b.coefficients if k != "const"]
+    df, issues = await _read(file)
+    missing = [c for c in [b.target_code, *drivers, denominator] if c not in df or df[c].notna().sum() == 0]
+    if df.empty or missing:
+        raise HTTPException(422, {"message": "file has no usable data for this baseline", "columns": missing, "issues": _issues(issues)})
+    df, ev_log, _ = events_mod.apply_registered(db, tenant_id, db.get(EnpiDefinition, b.enpi_id).boundary_id, df, b.target_code)
+    try:
+        out = indicators_mod.indicators(b.coefficients, b.target_code, drivers, denominator, df, period)
+    except ValueError:
+        raise HTTPException(422, {"message": "no complete rows", "columns": [b.target_code, *drivers, denominator]})
+    out["events"] = ev_log
+    out["baseline"] = dict(id=b.id, enpi_id=b.enpi_id, version=b.version, approved_by=b.approved_by)
+    out["computed_by"], out["computed_at"] = ctx.user.username, datetime.now(timezone.utc).isoformat()
+    return out
 
 
 @router.post("/monitoring")

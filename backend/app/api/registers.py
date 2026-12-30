@@ -15,7 +15,7 @@ from app.auth.models import utcnow
 from app.auth.policy import sod_enabled
 from app.db import get_session
 from app.enpi import events as ev
-from app.enpi.models import (DataQualityResult, EnergyBoundary, EnpiDefinition, EnpiUserNeed, EnpiValue,
+from app.enpi.models import (DataQualityResult, EnergyBoundary, EnergyFlow, EnpiDefinition, EnpiUserNeed, EnpiValue,
                              NonRoutineEventRow, VariableDefinition)
 
 router = APIRouter(prefix="/v1/enpi", tags=["iso-50006 registers"])
@@ -177,3 +177,72 @@ def enpi_values(enpi_id: int, tenant_id: int = Depends(reader), db: Session = De
     _owned(db, EnpiDefinition, enpi_id, tenant_id)
     rows = db.scalars(select(EnpiValue).where(EnpiValue.tenant_id == tenant_id, EnpiValue.enpi_id == enpi_id).order_by(EnpiValue.period_start))
     return [_row(v) for v in rows]
+
+
+class FlowIn(BaseModel):
+    boundary_id: int
+    carrier: str = Field(min_length=2, max_length=32)
+    name: str = Field(min_length=2, max_length=160)
+    kind: str = Field(pattern="^(input|use|recovered)$")
+    unit: str = Field(min_length=1, max_length=16)
+    annual_quantity: Decimal = Field(gt=0, max_digits=18, decimal_places=3)
+    method: str = Field(pattern="^(metered|calculated|estimated)$")
+    meter_ref: str | None = Field(default=None, max_length=64)
+    note: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def _metered_needs_a_meter(self):
+        if self.method == "metered" and not (self.meter_ref or "").strip():
+            raise ValueError("a metered flow must name its meter")
+        return self
+
+
+class Retire(BaseModel):
+    reason: str = Field(min_length=5, max_length=1000)
+
+
+@router.post("/flows", status_code=201)
+def add_flow(body: FlowIn, ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
+    b = _owned(db, EnergyBoundary, body.boundary_id, ctx.session.tenant_id)
+    if body.carrier not in (b.carriers or []):
+        raise HTTPException(422, f"carrier must be one of this boundary's carriers: {b.carriers}")
+    f = EnergyFlow(tenant_id=ctx.session.tenant_id, created_by=ctx.user.username, created_at=utcnow(), **body.model_dump())
+    db.add(f)
+    db.commit()
+    return _row(f)
+
+
+@router.get("/flows")
+def list_flows(tenant_id: int = Depends(reader), db: Session = Depends(get_session)):
+    """Active flows plus, per boundary and carrier, the balance: inputs - uses - recovered = unaccounted.
+    Mixed units for one carrier are NOT added together (the balance is then marked unavailable)."""
+    rows = list(db.scalars(select(EnergyFlow).where(EnergyFlow.tenant_id == tenant_id).order_by(EnergyFlow.id)))
+    bal: dict = {}
+    for f in (r for r in rows if r.retired_at is None):
+        g = bal.setdefault((f.boundary_id, f.carrier), dict(boundary_id=f.boundary_id, carrier=f.carrier, units=set(),
+                                                           input=Decimal(0), use=Decimal(0), recovered=Decimal(0)))
+        g["units"].add(f.unit)
+        g[f.kind] += f.annual_quantity
+    balances = []
+    for g in bal.values():
+        ok = len(g["units"]) == 1
+        un = g["input"] - g["use"] - g["recovered"]
+        balances.append(dict(boundary_id=g["boundary_id"], carrier=g["carrier"], unit=next(iter(g["units"])) if ok else None,
+                             input=float(g["input"]), use=float(g["use"]), recovered=float(g["recovered"]),
+                             unaccounted=float(un) if ok else None,
+                             unaccounted_pct=float(un / g["input"]) if ok and g["input"] > 0 else None,
+                             status="mixed_units" if not ok else "no_input" if g["input"] <= 0 else "ok"))
+    return {"flows": [_row(f) | {"status": "retired" if f.retired_at else "active"} for f in rows], "balances": balances,
+            "note": "there is no pass/fail threshold on the unaccounted share: agree one with the plant before using it"}
+
+
+@router.post("/flows/{flow_id}/retire")
+def retire_flow(flow_id: int, body: Retire, ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
+    f = db.get(EnergyFlow, flow_id)
+    if f is None or f.tenant_id != ctx.session.tenant_id:
+        raise HTTPException(404, "not found")
+    if f.retired_at is not None:
+        raise HTTPException(409, "already retired")
+    f.retired_by, f.retired_at, f.retire_reason = ctx.user.username, utcnow(), body.reason
+    db.commit()
+    return _row(f)
