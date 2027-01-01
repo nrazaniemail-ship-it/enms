@@ -6,6 +6,7 @@ const IS_GITHUB_PAGES_ORIGIN = /\.github\.io(?:\/|$)/i.test(API_BASE_URL);
 export const API_CONFIGURED = import.meta.env.DEV || Boolean(API_BASE_URL && !IS_GITHUB_PAGES_ORIGIN);
 let csrfToken = "";
 let lastSessionRotationAt = 0;
+let rotationInFlight: Promise<void> | null = null;
 export function setCsrfToken(value: string) { csrfToken = value; }
 const csrf = () => csrfToken;
 
@@ -25,18 +26,28 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
     || path === "/v1/auth/password/change" || path.startsWith("/v1/auth/recovery/")
     || path === "/v1/auth/email/change/confirm";
   if (!isSessionLifecycle && lastSessionRotationAt > 0 && Date.now() - lastSessionRotationAt >= 5 * 60_000) {
-    try {
-      const rotation = await fetch(`${API_BASE_URL}/v1/auth/session/rotate`, {
-        method: "POST", headers: { "X-CSRF-Token": csrf() }, credentials: "include",
-      });
-      if (rotation.ok) {
-        const data = await rotation.json() as { csrf_token?: string };
-        if (data.csrf_token) csrfToken = data.csrf_token;
-        lastSessionRotationAt = Date.now();
-      }
-    } catch {
-      // The actual request below remains authoritative; a failed rotation never grants access.
+    if (!rotationInFlight) {
+      rotationInFlight = (async () => {
+        try {
+          const rotation = await fetch(`${API_BASE_URL}/v1/auth/session/rotate`, {
+            method: "POST", headers: { "X-CSRF-Token": csrf() }, credentials: "include",
+          });
+          if (rotation.ok) {
+            const data = await rotation.json() as { csrf_token?: string };
+            if (data.csrf_token) csrfToken = data.csrf_token;
+            lastSessionRotationAt = Date.now();
+          } else if (rotation.status === 403 || rotation.status === 409) {
+            // Restricted or concurrently rotated sessions are retried later, not on every request.
+            lastSessionRotationAt = Date.now();
+          } else if (rotation.status === 401) {
+            lastSessionRotationAt = 0;
+          }
+        } catch {
+          // The actual request below remains authoritative; a failed rotation never grants access.
+        }
+      })().finally(() => { rotationInFlight = null; });
     }
+    await rotationInFlight;
   }
 
   const headers = new Headers(init.headers);
@@ -46,7 +57,8 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
     if (response.ok) lastSessionRotationAt = Date.now();
     else lastSessionRotationAt = 0;
   }
-  if (path === "/v1/auth/logout" && response.ok) {
+  if ((path === "/v1/auth/logout" || path === "/v1/auth/logout-all"
+       || path === "/v1/auth/password/change" || path === "/v1/auth/recovery/redeem") && response.ok) {
     lastSessionRotationAt = 0;
     csrfToken = "";
   }
