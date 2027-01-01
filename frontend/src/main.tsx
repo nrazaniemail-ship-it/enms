@@ -1,9 +1,9 @@
-import { unstableSetRender, ConfigProvider, Navigate } from "antd";
+import { unstableSetRender, ConfigProvider } from "antd";
 import { Refine } from "@refinedev/core";
 import routerProvider from "@refinedev/react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { createRoot, type Root } from "react-dom/client";
-import { BrowserRouter, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import faIR from "antd/locale/fa_IR";
 import { authProvider } from "./auth";
 import dataProvider from "./dataProvider";
