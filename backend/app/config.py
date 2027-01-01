@@ -31,6 +31,12 @@ class Settings(BaseSettings):
                 raise ValueError(f"invalid CORS origin: {origin}")
         if self.smtp_username and not self.smtp_starttls:
             raise ValueError("SMTP authentication requires STARTTLS")
+        if self.smtp_password and not self.smtp_username:
+            raise ValueError("SMTP_PASSWORD requires SMTP_USERNAME")
+        if self.auth_throttle_key and len(self.auth_throttle_key.encode("utf-8")) < 32:
+            raise ValueError("EMP_AUTH_THROTTLE_KEY must contain at least 32 bytes")
+        if self.password_change_session_minutes < 1 or self.password_change_session_minutes > 30:
+            raise ValueError("password-change sessions must be between 1 and 30 minutes")
         return self
 
     session_hours: int = 12
