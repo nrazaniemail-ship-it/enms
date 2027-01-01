@@ -20,7 +20,7 @@ class User(Base):
         Index("uq_app_user_pending_email", "pending_email", unique=True),
     )
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
-    # username remains a compatibility/display alias for existing installations.
+    # Username is the sole login identifier; display_name is the profile label and email is delivery-only.
     username: Mapped[str] = mapped_column(String(64), unique=True)
     display_name: Mapped[str | None] = mapped_column(String(120))
     email: Mapped[str | None] = mapped_column(String(254), nullable=True)
