@@ -16,7 +16,7 @@ router = APIRouter(prefix="/v1/users", tags=["users"])
 
 class NewUser(BaseModel):
     username: str = Field(pattern=r"^[A-Za-z0-9._-]{3,64}$")
-    password: str = Field(min_length=12, max_length=256)
+    password: str = Field(default="1567", min_length=4, max_length=256)
     role: str
 
 
@@ -36,12 +36,12 @@ def _log(db, request, ctx, kind, target):
 
 
 def _out(u: User, m: Membership):
-    return {"id": u.id, "username": u.username, "role": m.role, "is_active": u.is_active}
+    return {"id": u.id, "username": u.username, "role": m.role, "portal": m.portal, "is_active": u.is_active, "must_change_password": u.must_change_password}
 
 
 def _member(db, ctx, user_id):
     row = db.execute(select(User, Membership).join(Membership, Membership.user_id == User.id).where(
-        User.id == user_id, Membership.tenant_id == ctx.session.tenant_id)).first()
+        User.id == user_id, Membership.tenant_id == ctx.session.tenant_id, Membership.portal == ctx.session.portal)).first()
     if row is None:
         raise HTTPException(404, "not found")  # also for other tenants' users
     return row
@@ -50,7 +50,7 @@ def _member(db, ctx, user_id):
 @router.get("")
 def list_users(ctx: Ctx = Depends(admin), db: Session = Depends(get_session)):
     rows = db.execute(select(User, Membership).join(Membership, Membership.user_id == User.id).where(
-        Membership.tenant_id == ctx.session.tenant_id).order_by(User.username)).all()
+        Membership.tenant_id == ctx.session.tenant_id, Membership.portal == ctx.session.portal).order_by(User.username)).all()
     return [_out(u, m) for u, m in rows]
 
 
@@ -58,10 +58,10 @@ def list_users(ctx: Ctx = Depends(admin), db: Session = Depends(get_session)):
 def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(admin), db: Session = Depends(get_session)):
     _check_role(body.role)
     try:
-        u = User(username=body.username.lower(), password_hash=hasher.hash(body.password))
+        u = User(username=body.username.lower(), password_hash=hasher.hash(body.password), must_change_password=True)
         db.add(u)
         db.flush()
-        m = Membership(user_id=u.id, tenant_id=ctx.session.tenant_id, role=body.role)
+        m = Membership(user_id=u.id, tenant_id=ctx.session.tenant_id, role=body.role, portal=ctx.session.portal)
         db.add(m)
         _log(db, request, ctx, "user_created", u.id)
         db.commit()
