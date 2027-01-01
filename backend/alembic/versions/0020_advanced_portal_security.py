@@ -8,6 +8,7 @@ revision, down_revision, branch_labels, depends_on = "0020", "0019", None, None
 def upgrade():
     op.add_column("app_user", sa.Column("mfa_secret_encrypted", sa.String(512), nullable=True))
     op.add_column("app_user", sa.Column("mfa_enabled", sa.Boolean(), nullable=False, server_default=sa.false()))\n    op.add_column("app_user", sa.Column("mfa_last_counter", sa.BigInteger(), nullable=True))
+    op.add_column("app_user", sa.Column("mfa_pending_expires_at", sa.DateTime(), nullable=True))
     op.add_column("app_user", sa.Column("recovery_code_hashes", sa.JSON(), nullable=False, server_default=sa.text("'[]'")))
     op.add_column("app_user", sa.Column("recovery_token_hash", sa.String(64), nullable=True))
     op.add_column("app_user", sa.Column("recovery_token_expires_at", sa.DateTime(), nullable=True))
@@ -33,5 +34,6 @@ def downgrade():
     op.drop_column("app_user", "recovery_token_expires_at")
     op.drop_column("app_user", "recovery_token_hash")
     op.drop_column("app_user", "recovery_code_hashes")
+    op.drop_column("app_user", "mfa_pending_expires_at")
     op.drop_column("app_user", "mfa_last_counter")\n    op.drop_column("app_user", "mfa_enabled")
     op.drop_column("app_user", "mfa_secret_encrypted")
