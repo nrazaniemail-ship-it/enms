@@ -305,3 +305,27 @@ def test_recovery_request_is_non_enumerating_and_token_not_returned(auth):
     assert row is not None and row.status == "pending"
 
 
+
+def test_email_change_requires_ownership_confirmation(auth):
+    from app.auth.models import AuthOutbox
+    from app.auth.outbox import decrypt_outbox_payload
+    from urllib.parse import urlparse, parse_qs
+    db = next(app.dependency_overrides[get_session]())
+    user = db.scalar(select(User).where(User.username == "sara"))
+    user.email = "sara-old@example.test"
+    db.commit()
+    assert login(auth).status_code == 200
+    requested = auth.post("/v1/auth/email/change/request",
+        json={"new_email": "sara-new@example.test", "current_password": PW}, headers=csrf(auth))
+    assert requested.status_code == 200 and requested.json()["verification_email_queued"] is True
+    db.expire_all()
+    assert db.get(User, user.id).email == "sara-old@example.test"
+    row = db.scalar(select(AuthOutbox).where(AuthOutbox.recipient == "sara-new@example.test"))
+    link = decrypt_outbox_payload(row)["text"].splitlines()[2]
+    token = parse_qs(urlparse(link).query)["token"][0]
+    assert auth.post("/v1/auth/email/change/confirm", json={"token": token}).status_code == 204
+    db.expire_all()
+    assert db.get(User, user.id).email == "sara-new@example.test"
+    assert db.get(User, user.id).pending_email is None
+
+
