@@ -10,7 +10,7 @@ from sqlalchemy import create_engine, text
 from app.auth.models import SecurityEvent
 from app.config import get_settings
 from tests.dbutil import as_tenant, migration_url
-from app.db import get_session
+from app.db import bind_tenant, get_session
 from app.main import app
 from tests.test_enpi_import_api import H, client, xlsx  # noqa: F401
 from tests.synthetic_plant import plate_mill_daily
@@ -54,6 +54,8 @@ def test_switching_off_needs_a_reason_and_every_change_is_logged(client):  # noq
     assert client.put("/v1/policy", headers=ANA, json={"segregation_of_duties": False, "reason": "x" * 12}).status_code == 200
     assert client.put("/v1/policy", headers=ANA, json={"segregation_of_duties": True}).status_code == 200
     db = next(app.dependency_overrides[get_session]())
+    # The audit table is RLS-protected; the assertion must run in the same tenant context.
+    bind_tenant(db, 1)
     assert db.scalar(select(func.count()).select_from(SecurityEvent).where(SecurityEvent.kind == "policy_changed")) == 2
 
 
