@@ -24,7 +24,7 @@ def _ctx(x_tenant_id: int = Header(...), x_test_user: str = Header("tester"), db
 @pytest.fixture(autouse=True)
 def fake_identity():
     app.dependency_overrides.update({core.tenant: _tenant, core.reader: _tenant,
-                                     core.writer: _ctx, core.approver: _ctx, core.admin: _ctx})
+                                     core.writer: _ctx, core.approver: _ctx, core.admin: _ctx, core.portal_admin: _ctx})
     yield
     app.dependency_overrides.clear()
 
