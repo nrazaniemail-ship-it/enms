@@ -100,7 +100,8 @@ def test_center_head_can_manage_only_center_members(auth):
     created = auth.post("/v1/users", json={"username": "assessor@example.org", "role": "assessor"}, headers=headers)
     assert created.status_code == 201
     assert created.json()["portal"] == "center"
-    assert created.json()["must_change_password"] is False\n    assert len(created.json()["recovery_token"]) >= 40
+    assert created.json()["must_change_password"] is False
+    assert len(created.json()["recovery_token"]) >= 40
     assert auth.get("/v1/users").json()[0]["portal"] == "center"
 
 
