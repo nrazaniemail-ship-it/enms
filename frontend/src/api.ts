@@ -47,7 +47,7 @@ export async function api(path: string, init: RequestInit = {}): Promise<Respons
         }
       })().finally(() => { rotationInFlight = null; });
     }
-    await rotationInFlight;
+    if (rotationInFlight) await rotationInFlight;
   }
 
   const headers = new Headers(init.headers);
