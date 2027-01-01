@@ -8,6 +8,7 @@ import { UploadOutlined } from "@ant-design/icons";
 import { SettingsPage } from "./SettingsPage";
 import { ROLES } from "./UsersPage";
 import { PageHeading } from "./PageHeading";
+import { LocalBackupPanel } from "./LocalBackupPanel";
 
 type Portal = "center" | "club";
 type Preferences = {
@@ -165,11 +166,12 @@ function ReportHeaderTab({ value, update }: { value: Preferences; update: (v: Pr
   </Space>;
 }
 
-function SecurityTab() {
+function SecurityTab({ portal }: { portal: Portal }) {
   return <Space direction="vertical" size={16} style={{ width: "100%" }}>
     <SettingsPage />
+    <LocalBackupPanel portal={portal} />
     <Alert type="warning" showIcon message="پشتیبان‌گیری از داده‌های عملیاتی"
-      description="در حال حاضر API پشتیبان‌گیری و بازیابی کامل پایگاه داده در نمو تعریف نشده است. خروجی گرفتن از این صفحه فقط تنظیمات ظاهری و سربرگ را ذخیره می‌کند و جایگزین پشتیبان پایگاه داده نیست." />
+      description="در حال حاضر API پشتیبان‌گیری و بازیابی کامل پایگاه داده در نمو تعریف نشده است. خروجی گرفتن از نسخه پشتیبان محلی، داده‌های همین پورتال را نیز شامل می‌شود." />
   </Space>;
 }
 
@@ -219,7 +221,7 @@ function AboutTab({ portal }: { portal: Portal }) {
         : "باشگاه انرژی محیط اجرای برنامه‌های مدیریت انرژی، تعریف مرزها و داده‌های انرژی، محاسبه شاخص‌ها و خط مبنا و پیگیری بهبود عملکرد انرژی است."}
     </Card>
     <Card title="حریم خصوصی و نگهداری داده" size="small">
-      <Typography.Paragraph>اطلاعات عملیاتی در Backend و پایگاه داده سازمان نگهداری می‌شود. تنظیمات ظاهری و سربرگ این صفحه در حافظه محلی مرورگر ذخیره می‌شود.</Typography.Paragraph>
+      <Typography.Paragraph>اطلاعات عملیاتی، پروژه‌ها و تنظیمات در حافظه محلی همین مرورگر ذخیره می‌شوند. برای نگهداری بلندمدت، مرتب نسخه پشتیبان دریافت کنید.</Typography.Paragraph>
       <Typography.Text type="secondary">نمو | سامانه جامع مدیریت انرژی مبتنی بر خانواده ISO 50000</Typography.Text>
     </Card>
   </Space>;
@@ -231,7 +233,7 @@ export function PortalSettingsPage({ portal }: { portal: Portal }) {
   const items = [
     { key: "appearance", label: "ظاهر و نمایش", children: <AppearanceTab portal={portal} value={value} update={update} /> },
     { key: "header", label: "سربرگ گزارش", children: <ReportHeaderTab value={value} update={update} /> },
-    { key: "security", label: "امنیت و پشتیبان‌گیری", children: <SecurityTab /> },
+    { key: "security", label: "امنیت و پشتیبان‌گیری", children: <SecurityTab portal={portal} /> },
     { key: "access", label: "دسترسی و کاربران", children: <AccessTab /> },
     { key: "sample", label: "نمونه‌کار", children: <SampleTab portal={portal} /> },
     { key: "about", label: "راهنما و درباره", children: <AboutTab portal={portal} /> },
