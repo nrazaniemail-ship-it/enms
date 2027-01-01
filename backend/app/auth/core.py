@@ -43,7 +43,7 @@ def current(request: Request, db: Session = Depends(get_session)) -> Ctx:
     if not s or s.revoked_at or s.expires_at <= utcnow():
         raise HTTPException(401, "not authenticated")
     user = db.get(User, s.user_id)
-    m = db.scalar(select(Membership).where(Membership.user_id == s.user_id, Membership.tenant_id == s.tenant_id))
+    m = db.scalar(select(Membership).where(Membership.user_id == s.user_id, Membership.tenant_id == s.tenant_id, Membership.portal == s.portal))
     if not user.is_active or m is None or m.portal != s.portal:
         raise HTTPException(401, "not authenticated")
     if user.must_change_password and not (request.url.path.endswith("/password/change") or request.url.path.endswith("/me") or request.url.path.endswith("/logout")):
