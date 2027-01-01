@@ -9,7 +9,6 @@ def upgrade():
     op.add_column("auth_session", sa.Column("family_id", sa.String(36), nullable=True))
     op.add_column("auth_session", sa.Column("purpose", sa.String(24), nullable=False, server_default="standard"))
     op.add_column("auth_session", sa.Column("replaced_by_id", sa.BigInteger(), nullable=True))
-    op.create_foreign_key("fk_auth_session_replaced_by", "auth_session", "auth_session", ["replaced_by_id"], ["id"])
     op.create_index("ix_auth_session_family", "auth_session", ["family_id"])
     op.execute("UPDATE auth_session SET family_id = CAST(id AS VARCHAR(36)) WHERE family_id IS NULL")
 
@@ -46,7 +45,6 @@ def downgrade():
     op.drop_index("ix_auth_outbox_ready", table_name="auth_outbox")
     op.drop_table("auth_outbox")
     op.drop_index("ix_auth_session_family", table_name="auth_session")
-    op.drop_constraint("fk_auth_session_replaced_by", "auth_session", type_="foreignkey")
     op.drop_column("auth_session", "replaced_by_id")
     op.drop_column("auth_session", "purpose")
     op.drop_column("auth_session", "family_id")
