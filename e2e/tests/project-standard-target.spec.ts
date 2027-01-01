@@ -45,7 +45,7 @@ test("club head role is labelled as energy club manager", async ({ page }) => {
   await page.goto("org/users");
   await page.getByRole("button", { name: "پروفایل جدید" }).click();
   const dialog = page.getByRole("dialog");
-  const role = dialog.getByRole("combobox").nth(2);
+  const role = dialog.getByRole("combobox").first();
   await role.click();
   await expect(page.getByText("مسئول باشگاه انرژی", { exact: true })).toBeVisible();
   await expect(page.getByText("مسئول باشگاه تعالی", { exact: true })).toHaveCount(0);
