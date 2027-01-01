@@ -25,6 +25,8 @@ import { UsersPage } from "./UsersPage";
 import { ImportPage } from "./ImportPage";
 import { DashboardPage } from "./DashboardPage";
 import { ClubStandardsPage } from "./ClubStandardsPage";
+import { PortalSettingsPage } from "./PortalSettingsPage";
+import { BankOutlined, ThunderboltOutlined } from "@ant-design/icons";
 
 // Ant Design 5's static APIs use the legacy ReactDOM renderer internally.
 // Bridge that renderer to React 19's createRoot API.
@@ -54,7 +56,7 @@ const queryClient = new QueryClient({
 });
 
 // Navigation is presentation only. Authorization must always be enforced by the API.
-const MENUS = {
+const PORTAL_ENTRIES = [\n  { path: "/center", name: "مرکز انرژی", icon: <BankOutlined /> },\n  { path: "/club", name: "باشگاه انرژی", icon: <ThunderboltOutlined /> },\n];\n\nconst MENUS = {
   org: [
     { path: "/org/dashboard", name: "داشبورد" },
     { path: "/club/standards", name: "استانداردهای انرژی" },
@@ -70,7 +72,7 @@ const MENUS = {
     { path: "/org/indicators", name: "شاخص‌ها" },
     { path: "/org/value", name: "دفتر ارزش" },
   ],
-  provider: [{ path: "/provider", name: "ارزیابی‌ها" }],
+  provider: [{ path: "/center/settings", name: "تنظیمات مرکز انرژی" }],
 };
 
 
@@ -138,7 +140,7 @@ function Shell() {
         <Route path="/org/baseline" element={<BaselinePage />} />
         <Route path="/org/settings" element={<SettingsPage />} />
         <Route path="/org/import" element={<ImportPage />} />
-        <Route path="/center" element={<Result title="مرکز انرژی" subTitle="محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها" />} />
+        <Route path="/center" element={<Result title="مرکز انرژی" subTitle="محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها" />} />\n        <Route path="/center/settings" element={<PortalSettingsPage portal="center" />} />\n        <Route path="/org/settings" element={<PortalSettingsPage portal="club" />} />
         <Route path="/provider" element={<Navigate to="/center" replace />} />
         <Route path="/club" element={<Navigate to="/org/dashboard" replace />} />
         <Route path="*" element={<Navigate to="/org/dashboard" replace />} />
