@@ -98,7 +98,7 @@ def create_project(body: NewProject, ctx: Ctx = Depends(approver), db: Session =
         raise HTTPException(422, "this standard is not certifiable; choose implementation")
     tenant_id = ctx.session.tenant_id
     p = OrgProject(tenant_id=tenant_id, name=body.name, standard=entry["slug"], edition=entry["edition"],
-                   template_version=path["version"], goal=body.goal, target_date=body.target_date,
+                   template_version=path["version"] if path.get("kind") == "detailed" else 0, goal=body.goal, target_date=body.target_date,
                    created_by=ctx.user.username)
     db.add(p)
     db.flush()
@@ -174,7 +174,7 @@ def get_project(project_id: int, tenant_id: int = Depends(reader), db: Session =
                         .order_by(OrgProject.id.desc())):
         linked[q.standard] = q.id
     return dict(id=p.id, name=p.name, standard=p.standard, edition=p.edition, goal=p.goal, target_date=p.target_date,
-                template_version=p.template_version, created_by=p.created_by, progress=_progress(steps),
+                template_version=p.template_version, template_kind="starter" if p.template_version == 0 else "detailed", created_by=p.created_by, progress=_progress(steps),
                 steps=[dict(code=s.code, phase=s.phase, phase_title=s.phase_title, clause=s.clause, title=s.title,
                             summary=s.summary, depends_on=s.depends_on, route=s.route, ref_standard=s.ref_standard,
                             ref_project_id=linked.get(s.ref_standard), evidence=evid.get(s.code, []), status=s.status, note=s.note,
