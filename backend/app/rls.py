@@ -37,6 +37,6 @@ def apply_security_event(engine) -> None:
         c.exec_driver_sql("ALTER TABLE security_event ENABLE ROW LEVEL SECURITY")
         c.exec_driver_sql("ALTER TABLE security_event FORCE ROW LEVEL SECURITY")
         c.exec_driver_sql(f"CREATE POLICY security_event_read ON security_event FOR SELECT USING ({expr})")
-        c.exec_driver_sql("CREATE POLICY security_event_ip_throttle ON security_event FOR SELECT USING (kind = 'login_failed' AND ip = nullif(current_setting('app.client_ip', true), ''))")
+        c.exec_driver_sql("CREATE POLICY security_event_ip_throttle ON security_event FOR SELECT USING ((kind = 'login_failed' OR tenant_id IS NULL) AND ip = nullif(current_setting('app.client_ip', true), ''))")
         c.exec_driver_sql(f"CREATE POLICY security_event_insert ON security_event FOR INSERT WITH CHECK (tenant_id IS NULL OR {expr})")
         c.exec_driver_sql(f"CREATE POLICY security_event_update ON security_event FOR UPDATE USING ({expr}) WITH CHECK ({expr})")
