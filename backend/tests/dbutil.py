@@ -87,6 +87,7 @@ def prepare(engine) -> None:
     Base.metadata.create_all(engine)
     if not os.environ.get("NEMO_TEST_DISABLE_RLS"):          # mutation switch: proves the RLS tests are not vacuous
         rls.apply(engine, rls.tenant_tables(Base.metadata))
+        rls.apply_security_event(engine)
 
 
 def as_tenant(conn, tenant_id: int) -> None:
