@@ -6,6 +6,9 @@ revision, down_revision, branch_labels, depends_on = "0023", "0022", None, None
 
 
 def upgrade():
+    op.add_column("app_user", sa.Column("pending_email", sa.String(254), nullable=True))
+    op.add_column("app_user", sa.Column("email_change_token_hash", sa.String(64), nullable=True))
+    op.add_column("app_user", sa.Column("email_change_expires_at", sa.DateTime(), nullable=True))
     op.add_column("auth_session", sa.Column("family_id", sa.String(36), nullable=True))
     op.add_column("auth_session", sa.Column("purpose", sa.String(24), nullable=False, server_default="standard"))
     op.add_column("auth_session", sa.Column("replaced_by_id", sa.BigInteger(), nullable=True))
@@ -40,6 +43,9 @@ def upgrade():
 
 
 def downgrade():
+    op.drop_column("app_user", "email_change_expires_at")
+    op.drop_column("app_user", "email_change_token_hash")
+    op.drop_column("app_user", "pending_email")
     op.drop_index("ix_auth_login_bucket_blocked", table_name="auth_login_bucket")
     op.drop_table("auth_login_bucket")
     op.drop_index("ix_auth_outbox_ready", table_name="auth_outbox")
