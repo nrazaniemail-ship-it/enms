@@ -72,6 +72,11 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
     ok = verify(user.password_hash if user else _DUMMY, body.password)
     member = user and db.scalar(select(Membership).where(
         Membership.user_id == user.id, Membership.portal == body.portal).order_by(Membership.id))
+    # Once membership is resolved, bind the server-derived tenant before writing
+    # any tenant-attributed pre-authentication audit event.
+    if member:
+        from app.db import bind_tenant
+        bind_tenant(db, member.tenant_id)
     locked = bool(user and user.locked_until and user.locked_until > now)
     if not (ok and user and user.is_active and member) or locked:
         if user and not ok and not locked:
@@ -260,6 +265,9 @@ def redeem_recovery(body: RecoveryRedeem, request: Request, response: Response,
         db.commit()
         raise HTTPException(400, "invalid or expired recovery grant")
     recovery_portal, recovery_tenant = user.recovery_token_portal, user.recovery_token_tenant_id
+    if recovery_tenant is not None:
+        from app.db import bind_tenant
+        bind_tenant(db, recovery_tenant)
     user.password_hash = hasher.hash(body.new_password)
     user.must_change_password = False
     user.recovery_token_hash, user.recovery_token_expires_at = None, None
