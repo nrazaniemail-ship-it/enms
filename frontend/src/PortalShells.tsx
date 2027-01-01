@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Button, ConfigProvider, Modal, Segmented, theme } from "antd";
+import { Avatar, Button, ConfigProvider, Modal, Segmented, Space, Typography, theme } from "antd";
+import { LogoutOutlined, UserOutlined } from "@ant-design/icons";
 import { ProLayout } from "@ant-design/pro-components";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { PORTAL_REGISTRY, getPortalMenu, type PortalDefinition } from "./PortalRegistry";
@@ -42,6 +43,7 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
     return [];
   });
 
+  const portalName = portal.id === "center" ? "مرکز انرژی" : "باشگاه انرژی";
   return <ConfigProvider theme={{
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: { fontSize: preferences.fontSize ?? 14, colorPrimary: preferences.palette ?? "#1677ff", fontFamily: preferences.fontFamily ?? "Tahoma, sans-serif", lineHeight: preferences.density === "compact" ? 1.35 : 1.5715 },
