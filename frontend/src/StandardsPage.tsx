@@ -1,6 +1,6 @@
 import { PageContainer, ProTable } from "@ant-design/pro-components";
 import { useList } from "@refinedev/core";
-import { Tag } from "antd";
+import { Button, Space, Tag } from "antd";
 import type { Standard } from "./ProjectsPage";
 
 const KIND: Record<string, string> = { requirements: "الزام‌دار", audit: "ممیزی انرژی", certification_body: "نهاد گواهی",
@@ -26,7 +26,7 @@ function StandardsTable() {
           { title: "نوع", render: (_, s) => <Tag>{KIND[s.kind] ?? s.kind}</Tag> },
           { title: "گواهی‌پذیر", render: (_, s) => (s.certifiable ? <Tag color="green">بله</Tag> : "خیر") },
           { title: "نقش در سامانه", dataIndex: "role_fa" },
-          { title: "مسیر اجرا", render: (_, s) => (s.path_available ? <Tag color="blue">آماده</Tag> : "—") },
+          { title: "بستهٔ پیاده‌سازی", render: (_, s) => (s.path_available ? <Space><Tag color="blue">دارای مسیر اجرایی</Tag><Button size="small" type="link" onClick={() => { window.location.href = `/org/projects?standard=${s.slug}`; }}>انتخاب برای پروژه</Button></Space> : <Tag>در نقشهٔ راه</Tag>) },
           { title: "وضعیت بررسی", render: (_, s) => s.verified
             ? <a href={s.source} target="_blank" rel="noreferrer">تأییدشده {s.verified_on}</a>
             : <Tag color="orange">شماره یا سال باید تأیید شود</Tag> },

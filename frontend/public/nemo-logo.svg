@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">نمو</title><desc id="desc">قطره آب آبی، شعله و حلقه انرژی در قاب فلزی</desc>
+<defs>
+ <radialGradient id="metal" cx="38%" cy="28%" r="75%"><stop stop-color="#fff"/><stop offset=".48" stop-color="#b9bdc2"/><stop offset=".72" stop-color="#f8f8f8"/><stop offset="1" stop-color="#555b63"/></radialGradient>
+ <radialGradient id="drop" cx="43%" cy="57%" r="58%"><stop stop-color="#b9f6ff"/><stop offset=".55" stop-color="#5bdcff"/><stop offset=".83" stop-color="#08aaff"/><stop offset="1" stop-color="#0067c9"/></radialGradient>
+ <linearGradient id="ring" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffb21b"/><stop offset=".5" stop-color="#ff7900"/><stop offset="1" stop-color="#e43a00"/></linearGradient>
+ <linearGradient id="flame" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffec58"/><stop offset=".55" stop-color="#ff7b00"/><stop offset="1" stop-color="#e40000"/></linearGradient>
+ <linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#b6ff00"/><stop offset=".5" stop-color="#22d900"/><stop offset="1" stop-color="#008a16"/></linearGradient>
+</defs>
+<circle cx="256" cy="256" r="247" fill="#050505" stroke="url(#metal)" stroke-width="13"/>
+<path d="M256 48 C238 113 178 159 139 220 C96 287 105 365 161 414 C213 459 299 459 351 414 C407 365 416 287 373 220 C334 159 274 113 256 48Z" fill="url(#drop)" stroke="#53eaff" stroke-width="4"/>
+<path d="M207 226 C165 245 158 297 183 333 C216 381 296 382 329 337 C357 299 345 247 305 228" fill="none" stroke="#d83200" stroke-width="31" stroke-linecap="round"/>
+<path d="M207 226 C165 245 158 297 183 333 C216 381 296 382 329 337 C357 299 345 247 305 228" fill="none" stroke="url(#ring)" stroke-width="24" stroke-linecap="round"/>
+<path d="M236 230 C211 204 221 177 244 155 C258 142 263 125 255 103 C284 128 293 158 278 183 C267 201 252 211 256 231 C268 214 284 206 287 187 C307 216 298 241 277 254 L236 254Z" fill="url(#flame)" stroke="#d20c00" stroke-width="7"/>
+<path d="M237 246 L275 246 L266 309 Q256 332 246 309Z" fill="url(#green)" stroke="#087c14" stroke-width="5"/>
+<rect x="230" y="239" width="52" height="18" rx="5" fill="url(#green)" stroke="#087c14" stroke-width="4"/>
+</svg>

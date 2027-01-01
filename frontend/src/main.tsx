@@ -78,7 +78,7 @@ function Shell() {
   return (
     <ProLayout
       title="نمو"
-      logo={false}
+      logo={<img src={`${import.meta.env.BASE_URL}nemo-logo.png`} alt="نمو" style={{ width: 42, height: 42, objectFit: "contain" }} />}
       layout="mix"
       location={{ pathname }}
       route={{ path: "/", routes: [...MENUS[portal], ...(portal === "org" && me?.role === "admin"

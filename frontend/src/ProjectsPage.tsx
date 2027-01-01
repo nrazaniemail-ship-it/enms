@@ -3,14 +3,15 @@ import { ModalForm, PageContainer, ProFormDatePicker, ProFormSelect, ProFormText
 import { useCreate, useList } from "@refinedev/core";
 import { Button, Progress, Tag, message } from "antd";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 export type Standard = { slug: string; code: string; edition: string; title_fa: string; status: string; kind: string;
   certifiable: boolean; verified: boolean; verified_on: string | null; source: string; role_fa: string; path_available: boolean };
 type Row = { id: number; name: string; edition: string; goal: string; target_date: string | null; progress: { done: number; total: number } };
 
 export function ProjectsPage() {
-  const [slug, setSlug] = useState<string>();
+  const [searchParams] = useSearchParams();
+  const [slug, setSlug] = useState<string | undefined>(() => searchParams.get("standard") ?? undefined);
   const { result: standardsResult } = useList<Standard>({ resource: "standards", pagination: { mode: "off" } });
   const { result: projectsResult, query: projectsQuery } = useList<Row>({ resource: "projects", pagination: { mode: "off" } });
   const { mutation: createProject } = useCreate<Row>();
@@ -23,7 +24,7 @@ export function ProjectsPage() {
         toolBarRender={() => [
           <ModalForm<{ name: string; standard: string; goal: string; target_date?: string }> key="new" title="پروژهٔ جدید"
             trigger={<Button type="primary" icon={<PlusOutlined />}>پروژهٔ جدید</Button>} modalProps={{ destroyOnClose: true }}
-            initialValues={{ goal: "implementation" }}
+            initialValues={{ goal: "implementation", standard: searchParams.get("standard") ?? undefined }}
             onFinish={async (v) => {
               try {
                 await createProject.mutateAsync({
