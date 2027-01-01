@@ -82,7 +82,7 @@ const dataProvider: DataProvider = {
     return { data };
   },
 
-  create: async <TData extends BaseRecord = BaseRecord, TVariables = {}>({ resource, variables }: { resource: string; variables: TVariables }) => {
+  create: async <TData extends BaseRecord = BaseRecord, TVariables = {}>({ resource, variables }) => {
     const response = await api(endpointFor(resource), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -91,21 +91,21 @@ const dataProvider: DataProvider = {
     return { data: await readResponse(response) as TData };
   },
 
-  update: async <TData extends BaseRecord = BaseRecord, TVariables = {}>({ resource, id, variables }: { resource: string; id: string | number; variables: TVariables }) => {
+  update: async <TData extends BaseRecord = BaseRecord, TVariables = {}>({ resource, id, variables }) => {
     const response = await api(`${endpointFor(resource)}/${encodeURIComponent(String(id))}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(variables),
     });
-    return { data: await readResponse(response) as Record<string, unknown> };
+    return { data: await readResponse(response) as TData };
   },
 
-  deleteOne: async <TData extends BaseRecord = BaseRecord, TVariables = {}>({ resource, id }: { resource: string; id: string | number }) => {
+  deleteOne: async <TData extends BaseRecord = BaseRecord, TVariables = {}>({ resource, id }) => {
     const response = await api(`${endpointFor(resource)}/${encodeURIComponent(String(id))}`, { method: "DELETE" });
     return { data: (await readResponse(response) ?? { id }) as Record<string, unknown> };
   },
 
-  custom: async <TData extends BaseRecord = BaseRecord, TQuery = unknown, TPayload = unknown>({ url, method, payload, query, headers }: { url: string; method: string; payload?: TPayload; query?: TQuery extends Record<string, unknown> ? TQuery : Record<string, unknown>; headers?: Record<string, string> }) => {
+  custom: async <TData extends BaseRecord = BaseRecord, TQuery = unknown, TPayload = unknown>({ url, method, payload, query, headers }) => {
     const target = new URL(url, window.location.origin);
     Object.entries(query ?? {}).forEach(([key, value]) => {
       if (value !== undefined && value !== null) target.searchParams.set(key, String(value));
