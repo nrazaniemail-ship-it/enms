@@ -28,9 +28,8 @@ def _send(recipient: str, payload: dict) -> None:
         smtp.send_message(message)
 
 
-def run_once(batch_size: int = 20) -> int:
-    cfg = get_settings()
-    factory = sessionmaker(make_engine(), expire_on_commit=False)
+def run_once(batch_size: int = 20, engine=None) -> int:
+    factory = sessionmaker(engine or make_engine(), expire_on_commit=False)
     with factory() as db:
         now = utcnow()
         rows = db.scalars(select(AuthOutbox).where(
@@ -59,6 +58,7 @@ def run_once(batch_size: int = 20) -> int:
 
 
 if __name__ == "__main__":
+    engine = make_engine()
     while True:
-        run_once()
+        run_once(engine=engine)
         time.sleep(5)
