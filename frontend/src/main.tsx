@@ -163,7 +163,7 @@ function Shell() {
         <Route path="/org/baseline" element={<BaselinePage />} />
         <Route path="/org/settings" element={<PortalSettingsPage portal="club" />} />
         <Route path="/org/import" element={<ImportPage />} />
-        <Route path="/center/users" element={<UsersPage />} />
+        <Route path="/center/users" element={<UsersPage portal="center" />} />
         <Route path="/center/settings" element={<PortalSettingsPage portal="center" />} />
         <Route path="/center/assessments" element={<Result title="ارزیابی‌ها" subTitle="مدیریت ارزیابی‌ها و بررسی مستندات سازمان‌های متقاضی" />} />
         <Route path="/center" element={<Result title="مرکز انرژی" subTitle="محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها" />} />
