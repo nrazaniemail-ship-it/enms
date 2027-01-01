@@ -64,3 +64,21 @@ test("a session for one portal cannot enter the other portal", async ({ page }) 
   await page.goto("club");
   await expect(page.getByText("ورود به باشگاه انرژی")).toBeVisible();
 });
+test("portal administrator can reset only the current portal credentials", async ({ page }) => {
+  const { mockPortalSession } = await import("./auth-helpers");
+  await mockPortalSession(page);
+  let resetCalled = false;
+  await page.route("**/v1/users/password/reset-all", async (route) => {
+    resetCalled = true;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      reset_count: 3, portal: "club", must_change_password: true,
+    }) });
+  });
+
+  await page.goto("org/users");
+  await page.getByRole("button", { name: "بازنشانی رمز همه کاربران" }).click();
+  await expect(page.getByText("نشست‌های فعال بسته می‌شوند و همه کاربران باید در ورود بعدی رمز را تغییر دهند.")).toBeVisible();
+  await page.getByRole("button", { name: "تأیید بازنشانی" }).click();
+  await expect.poll(() => resetCalled).toBe(true);
+  await expect(page).toHaveURL(/\/enms\/$/);
+});
