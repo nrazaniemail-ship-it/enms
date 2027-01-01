@@ -8,7 +8,7 @@ type Values = { new_password: string; confirm_password: string };
 export function ResetPasswordPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const token = useMemo(() => params.get("token") ?? "", [params]);
+  const token = useMemo(() => params.get("token") ?? new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "", [params]);
   const purpose = useMemo(() => params.get("purpose") ?? "recovery", [params]);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
