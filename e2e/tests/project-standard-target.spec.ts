@@ -87,7 +87,7 @@ test("new project selects ISO 50001 and displays the created project", async ({ 
 
   const chain = dialog.getByRole("combobox").nth(1);
   await chain.click();
-  await page.getByText("فولادسازی", { exact: true }).click();
+  await page.getByText("فولادسازی (واحد ترکیبی/نامشخص)", { exact: true }).click();
 
   await dialog.getByRole("button", { name: "تایید" }).click();
 
