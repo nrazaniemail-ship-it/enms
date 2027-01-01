@@ -44,12 +44,12 @@ class StepPatch(BaseModel):
 
 
 @router.get("/v1/standards")
-def list_standards(_: int = Depends(reader)):
+def list_standards():
     return catalog.CATALOG
 
 
 @router.get("/v1/standards/{slug}")
-def standard_detail(slug: str, _: int = Depends(reader)):
+def standard_detail(slug: str):
     entry = catalog.get(slug)
     if entry is None:
         raise HTTPException(404, "not found")
