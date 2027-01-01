@@ -18,11 +18,8 @@ async function createAndEditProfile(
   await dialog.getByLabel("نام و نام خانوادگی").fill(originalName);
   await dialog.getByLabel("ایمیل (نام کاربری ورود)").fill(email);
 
-  // Select the first valid role through Ant Design's stable component classes.
-  await dialog.locator(".ant-select-selector").first().click();
-  await expect(page.locator(".ant-select-item-option").first()).toBeVisible();
-  await page.locator(".ant-select-item-option").first().click();
-  await expect(dialog.locator(".ant-select-selection-item").first()).not.toBeEmpty();
+  // Wait for the modal's afterOpenChange handler to apply its default role.
+  await expect(dialog.locator(".ant-select-selection-item").first()).toBeVisible();
 
   if (portal === "club") {
     await dialog.getByLabel("سازمان مربوطه").fill("سازمان آزمایشی E2E");
