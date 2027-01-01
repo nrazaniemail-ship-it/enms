@@ -18,7 +18,8 @@ _DUMMY = hasher.hash("timing-equaliser")
 
 
 class Login(BaseModel):
-    username: str = Field(max_length=64)
+    email: str | None = Field(default=None, max_length=254)
+    username: str | None = Field(default=None, max_length=64)  # legacy clients only
     password: str = Field(max_length=256)
     portal: str = Field(default="club", pattern="^(center|club)$")
     otp: str | None = Field(default=None, min_length=6, max_length=6)
@@ -72,7 +73,12 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
         _event(db, request, "login_throttled", portal=body.portal)
         db.commit()
         raise HTTPException(429, "too many attempts")
-    user = db.scalar(select(User).where(User.username == body.username.strip().lower()).with_for_update())
+    identifier = (body.email or body.username or "").strip().lower()
+    if not identifier or (body.email and "@" not in identifier):
+        raise HTTPException(422, "valid email is required")
+    # Email is canonical; username lookup is retained only for accounts not yet migrated.
+    from sqlalchemy import or_
+    user = db.scalar(select(User).where(or_(User.email == identifier, User.username == identifier)).with_for_update())
     ok = verify(user.password_hash if user else _DUMMY, body.password)
     member = user and db.scalar(select(Membership).where(
         Membership.user_id == user.id, Membership.portal == body.portal).order_by(Membership.id))
@@ -122,14 +128,14 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
     opts = dict(max_age=ttl, secure=cfg.cookie_secure, samesite=cfg.cookie_samesite)
     response.set_cookie(COOKIE, token, httponly=True, **opts)
     response.set_cookie(CSRF_COOKIE, csrf, **opts)
-    return {"username": user.username, "role": member.role, "portal": member.portal,
+    return {"email": user.email or user.username, "username": user.username, "role": member.role, "portal": member.portal,
             "must_change_password": user.must_change_password, "mfa_required": user.mfa_enabled,
             "csrf_token": csrf}
 
 
 @router.get("/me")
 def me(ctx: Ctx = Depends(current)):
-    return {"id": ctx.user.id, "username": ctx.user.username, "role": ctx.role,
+    return {"id": ctx.user.id, "email": ctx.user.email or ctx.user.username, "username": ctx.user.username, "role": ctx.role,
             "tenant_id": ctx.session.tenant_id, "portal": ctx.session.portal,
             "must_change_password": ctx.user.must_change_password, "mfa_enabled": ctx.user.mfa_enabled,
             "csrf_token": ctx.csrf_token}
