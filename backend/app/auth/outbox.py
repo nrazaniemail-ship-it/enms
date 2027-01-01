@@ -30,8 +30,7 @@ def email_outbox_ready() -> bool:
         return False
 
 
-def enqueue_auth_email(db: Session, recipient: str, token: str, purpose: str,
-                       tenant_id: int | None = None) -> None:
+def enqueue_auth_email(db: Session, recipient: str, token: str, purpose: str) -> None:
     cfg = get_settings()
     if not cfg.public_app_url.startswith("https://"):
         raise HTTPException(503, "A public HTTPS application URL is required for email links")
@@ -47,7 +46,7 @@ def enqueue_auth_email(db: Session, recipient: str, token: str, purpose: str,
     encrypted = _fernet().encrypt(json.dumps(payload, separators=(",", ":")).encode()).decode()
     db.add(AuthOutbox(kind=f"auth_{purpose}", recipient=recipient,
                       payload_encrypted=encrypted, status="pending",
-                      available_at=utcnow(), tenant_id=tenant_id, created_at=utcnow()))
+                      available_at=utcnow(), created_at=utcnow()))
 
 
 def decrypt_outbox_payload(row: AuthOutbox) -> dict:
