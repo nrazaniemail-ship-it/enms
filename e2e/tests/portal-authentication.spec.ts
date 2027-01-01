@@ -93,8 +93,8 @@ test("activation email link lets a user set a password without exposing the toke
     return route.fulfill({ status: 204 });
   });
   await page.goto("reset-password?purpose=activation#token=opaque-one-time-token-value");
-  await page.getByLabel("رمز عبور جدید").fill("new-strong-password-2027");
-  await page.getByLabel("تکرار رمز عبور جدید").fill("new-strong-password-2027");
+  await page.locator("#new_password").fill("new-strong-password-2027");
+  await page.locator("#confirm_password").fill("new-strong-password-2027");
   await page.getByRole("button", { name: "ثبت رمز جدید" }).click();
   await expect(page.getByText("رمز عبور با موفقیت ثبت شد.")).toBeVisible();
   expect(received).toEqual({ token: "opaque-one-time-token-value", new_password: "new-strong-password-2027" });
@@ -133,7 +133,12 @@ test("user provisioning keeps username distinct from contact email and never sho
   await page.getByLabel("نام کاربری ورود").fill("steel.operator");
   await page.getByLabel("ایمیل تماس و دریافت دعوت‌نامه").fill("operator@example.test");
   await page.getByLabel("سازمان مربوطه").fill("کارخانه آزمایشی");
+  await page.getByLabel("کد ملی").fill("1234567890");
   await page.getByRole("button", { name: "ذخیره" }).click();
+  if (!requestBody) {
+    const errors = await page.locator(".ant-form-item-explain-error").allTextContents();
+    throw new Error("Account form did not submit: " + errors.join(" | "));
+  }
   await expect(page.getByText("حساب ایجاد شد")).toBeVisible();
   expect(requestBody).toEqual({ username: "steel.operator", display_name: "کاربر آزمایشی", email: "operator@example.test", role: "declaration_editor" });
   await expect(page.getByText(/توکن فعال‌سازی در رابط کاربری یا پاسخ API نمایش داده نمی‌شود/)).toBeVisible();
@@ -170,6 +175,6 @@ test("email change requires current password and sends verification to the new a
   await page.getByLabel("رمز فعلی").fill("current-password");
   await page.getByLabel("ایمیل جدید").fill("new-contact@example.test");
   await page.getByRole("button", { name: "ارسال پیوند تأیید" }).click();
-  await expect(page.getByText("پیوند تأیید ارسال شد")).toBeVisible();
+  await expect(page.locator(".ant-modal-confirm-title")).toHaveText("پیوند تأیید ارسال شد");
   expect(requestBody).toEqual({ current_password: "current-password", new_email: "new-contact@example.test" });
 });
