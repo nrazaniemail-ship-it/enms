@@ -1,4 +1,4 @@
-import { unstableSetRender, ConfigProvider, Result, Segmented, Button, Space } from "antd";
+import { unstableSetRender, ConfigProvider, Result, Segmented, Button, Card, Flex } from "antd";
 import { ProLayout } from "@ant-design/pro-components";
 import { Refine } from "@refinedev/core";
 import routerProvider from "@refinedev/react-router";
@@ -23,7 +23,6 @@ import { BillFormPage } from "./BillFormPage";
 import { BillsPage } from "./BillsPage";
 import { UsersPage } from "./UsersPage";
 import { ImportPage } from "./ImportPage";
-import { LoginPage } from "./LoginPage";
 import { DashboardPage } from "./DashboardPage";
 
 // Ant Design 5's static APIs use the legacy ReactDOM renderer internally.
@@ -101,7 +100,7 @@ function LandingPage() {
 function Shell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const portal = pathname.startsWith("/provider") ? "provider" : "org";
+  const portal = pathname.startsWith("/center") || pathname.startsWith("/provider") ? "provider" : "org";
 
   return (
     <ProLayout
@@ -135,7 +134,9 @@ function Shell() {
         <Route path="/org/baseline" element={<BaselinePage />} />
         <Route path="/org/settings" element={<SettingsPage />} />
         <Route path="/org/import" element={<ImportPage />} />
-        <Route path="/provider" element={<Result title="مرکز انرژی" subTitle="محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها" />} />
+        <Route path="/center" element={<Result title="مرکز انرژی" subTitle="محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها" />} />
+        <Route path="/provider" element={<Navigate to="/center" replace />} />
+        <Route path="/club" element={<Navigate to="/org/dashboard" replace />} />
         <Route path="*" element={<Navigate to="/org/dashboard" replace />} />
       </Routes>
     </ProLayout>
