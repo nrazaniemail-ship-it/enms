@@ -34,7 +34,8 @@ def _check_role(role: str | None, portal: str):
 
 def _log(db, request, ctx, kind, target):
     db.add(SecurityEvent(kind=kind, user_id=target, actor_id=ctx.user.id,
-                         ip=request.client.host if request.client else None))
+                         ip=request.client.host if request.client else None,
+                         portal=ctx.session.portal, tenant_id=ctx.session.tenant_id))
 
 
 def _out(u: User, m: Membership):
