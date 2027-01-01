@@ -1,6 +1,6 @@
 import { unstableSetRender, ConfigProvider, Result, Segmented } from "antd";
 import { ProLayout } from "@ant-design/pro-components";
-import { Refine, useGetIdentity } from "@refinedev/core";
+import { Authenticated, Refine, useGetIdentity } from "@refinedev/core";
 import routerProvider from "@refinedev/react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { createRoot, type Root } from "react-dom/client";
@@ -23,6 +23,7 @@ import { BillFormPage } from "./BillFormPage";
 import { BillsPage } from "./BillsPage";
 import { UsersPage } from "./UsersPage";
 import { ImportPage } from "./ImportPage";
+import { LoginPage } from "./LoginPage";
 
 // Ant Design 5's static APIs use the legacy ReactDOM renderer internally.
 // Bridge that renderer to React 19's createRoot API.
@@ -125,7 +126,8 @@ createRoot(document.getElementById("root")!).render(
         options={{ reactQuery: { clientConfig: queryClient } }}
       >
         <Routes>
-          <Route path="*" element={<Shell />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="*" element={<Authenticated key="authenticated-app" fallback={<Navigate to="/login" replace />}><Shell /></Authenticated>} />
         </Routes>
       </Refine>
     </ConfigProvider>
