@@ -61,7 +61,7 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
                        expires_at=now + timedelta(seconds=ttl)))
     _event(db, request, "login_ok", user.id)
     db.commit()
-    opts = dict(max_age=ttl, secure=cfg.cookie_secure, samesite="lax")
+    opts = dict(max_age=ttl, secure=cfg.cookie_secure, samesite=cfg.cookie_samesite)
     response.set_cookie(COOKIE, token, httponly=True, **opts)
     response.set_cookie(CSRF_COOKIE, csrf, **opts)
     return {"username": user.username, "role": member.role, "portal": member.portal,
