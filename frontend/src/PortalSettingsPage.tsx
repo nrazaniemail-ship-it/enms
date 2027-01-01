@@ -152,6 +152,11 @@ function ReportHeaderTab({ value, update }: { value: Preferences; update: (v: Pr
             reader.readAsDataURL(file); return false;
           }}><Button icon={<UploadOutlined />}>بارگذاری لوگو</Button></Upload>
           {value.logo && <Button danger onClick={() => set("logo", "")}>حذف لوگو</Button>}
+          <Upload accept="image/*" showUploadList={false} beforeUpload={(file) => {
+            if (file.size > 1024 * 1024) { api.error("حجم لوگو باید کمتر از یک مگابایت باشد."); return false; }
+            const reader = new FileReader(); reader.onload = () => set("logo2", String(reader.result ?? "")); reader.readAsDataURL(file); return false;
+          }}><Button icon={<UploadOutlined />}>بارگذاری لوگوی دوم</Button></Upload>
+          {value.logo2 && <Button danger onClick={() => set("logo2", "")}>حذف لوگوی دوم</Button>}
         </Space>
       </Space>
     </Card>
