@@ -38,7 +38,7 @@ const CENTER_ROLES: Record<string, string> = {
   center_head: "رئیس مرکز", lead_assessor: "سرارزیاب", assessor: "ارزیاب",
   center_staff: "کارشناس مرکز", excellence_officer: "مسئول تعالی سازمان",
 };
-const CLUB_ROLES: Record<string, string> = {
+export const ROLES: Record<string, string> = {
   admin: "مدیر سامانه", energy_manager: "مدیر انرژی", plant_engineer: "مهندس واحد",
   operator: "اپراتور", auditor: "ممیز", executive: "مدیر ارشد (فقط مشاهده)",
 };
@@ -92,7 +92,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
   const [saving, setSaving] = useState(false);
   const [api, holder] = message.useMessage();
   const center = portal === "center";
-  const roleOptions = Object.entries(center ? CENTER_ROLES : CLUB_ROLES).map(([value, label]) => ({ value, label }));
+  const roleOptions = Object.entries(center ? CENTER_ROLES : ROLES).map(([value, label]) => ({ value, label }));
   const save = async () => {
     const values = await form.validateFields();
     setSaving(true);
@@ -221,7 +221,7 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
     <Alert type="warning" showIcon message="پروفایل یافت نشد یا در این مرورگر ثبت نشده است." />
     <Button style={{ marginTop: 16 }} icon={<ArrowRightOutlined />} onClick={back}>بازگشت به کاربران</Button>
   </div>;
-  const roleOptions = Object.entries(center ? CENTER_ROLES : CLUB_ROLES);
+  const roleOptions = Object.entries(center ? CENTER_ROLES : ROLES);
   const issue = () => {
     const password = temporaryPassword();
     update((u) => ({ ...u, credentialStatus: "temporary" }));
@@ -282,7 +282,7 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
           </Space>
           {!center && <Table size="small" style={{ marginTop: 20 }} rowKey="role" pagination={false}
             dataSource={ROLE_MATRIX} columns={[
-              { title: "نقش", dataIndex: "role", render: (v: string) => CLUB_ROLES[v] },
+              { title: "نقش", dataIndex: "role", render: (v: string) => ROLES[v] },
               { title: "مشاهده", dataIndex: "read", render: (v: boolean) => <Tag color={v ? "success" : "default"}>{v ? "مجاز" : "غیرمجاز"}</Tag> },
               { title: "ثبت و ویرایش", dataIndex: "write", render: (v: boolean) => <Tag color={v ? "success" : "default"}>{v ? "مجاز" : "غیرمجاز"}</Tag> },
               { title: "تأیید", dataIndex: "approve", render: (v: boolean) => <Tag color={v ? "success" : "default"}>{v ? "مجاز" : "غیرمجاز"}</Tag> },
