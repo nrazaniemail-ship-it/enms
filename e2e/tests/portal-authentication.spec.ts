@@ -74,7 +74,7 @@ test("portal administrator can reset only the current portal credentials", async
   await page.route("**/v1/users/password/reset-all", async (route) => {
     resetCalled = true;
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
-      reset_count: 3, portal: "club", must_change_password: true,
+      reset_count: 3, recovery_emails_queued: 3, portal: "club", must_change_password: true,
     }) });
   });
 
@@ -112,4 +112,30 @@ test("email change link verifies ownership without asking for a password", async
   await expect(page.getByText("نشانی ایمیل با موفقیت تأیید شد.")).toBeVisible();
   expect(received).toEqual({ token: "email-verification-token" });
   await expect(page).not.toHaveURL(/token=/);
+});
+
+test("user provisioning keeps username distinct from contact email and never shows raw activation tokens", async ({ page }) => {
+  const { mockPortalSession } = await import("./auth-helpers");
+  await mockPortalSession(page);
+  let requestBody: { username: string; email: string; role: string } | null = null;
+  await page.route("**/v1/users", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    requestBody = route.request().postDataJSON() as { username: string; email: string; role: string };
+    return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
+      id: 42, username: requestBody.username, email: requestBody.email, role: requestBody.role,
+      portal: "club", is_active: true, must_change_password: true,
+      activation_email_queued: true, expires_in_seconds: 1200,
+    }) });
+  });
+  await page.goto("org/users");
+  await page.getByRole("button", { name: "پروفایل جدید" }).click();
+  await page.getByLabel("نام و نام خانوادگی").fill("کاربر آزمایشی");
+  await page.getByLabel("نام کاربری ورود").fill("steel.operator");
+  await page.getByLabel("ایمیل تماس و دریافت دعوت‌نامه").fill("operator@example.test");
+  await page.getByLabel("سازمان مربوطه").fill("کارخانه آزمایشی");
+  await page.getByRole("button", { name: "ذخیره" }).click();
+  await expect(page.getByText("حساب ایجاد شد")).toBeVisible();
+  expect(requestBody).toEqual({ username: "steel.operator", email: "operator@example.test", role: "declaration_editor" });
+  await expect(page.getByText(/توکن فعال‌سازی در رابط کاربری یا پاسخ API نمایش داده نمی‌شود/)).toBeVisible();
+  await expect(page.getByText("کپی کد فعال‌سازی")).toHaveCount(0);
 });
