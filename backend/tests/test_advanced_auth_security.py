@@ -1,4 +1,6 @@
 import pytest
+from unittest.mock import patch
+import time
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -50,9 +52,12 @@ def test_totp_enrollment_login_and_replay_rejection(secured_auth):
     assert confirm.json()["enabled"] is True
     assert len(confirm.json()["recovery_codes"]) == 10
     c.cookies.clear()
-    assert c.post("/v1/auth/login", json={"username": user.username, "password": PW, "portal": "club", "otp": code}).status_code == 200
-    c.cookies.clear()
-    assert c.post("/v1/auth/login", json={"username": user.username, "password": PW, "portal": "club", "otp": code}).status_code == 401
+    next_time = int(time.time()) + 30
+    next_code = totp(secret, next_time)
+    with patch("app.auth.advanced_security.time.time", return_value=next_time):
+        assert c.post("/v1/auth/login", json={"username": user.username, "password": PW, "portal": "club", "otp": next_code}).status_code == 200
+        c.cookies.clear()
+        assert c.post("/v1/auth/login", json={"username": user.username, "password": PW, "portal": "club", "otp": next_code}).status_code == 401
 
 
 def test_recovery_code_is_single_use(secured_auth):
