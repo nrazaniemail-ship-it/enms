@@ -157,6 +157,13 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         };
         saveUsers(portal, [...users, record]);
       } else if (target) {
+        if (target.authUserId) {
+          const accountUpdate = await api("/v1/users/" + target.authUserId, {
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ role: values.role, is_active: values.active ?? true }),
+          });
+          if (!accountUpdate.ok) throw new Error("به‌روزرسانی نقش یا وضعیت حساب ورود ناموفق بود.");
+        }
         saveUsers(portal, users.map((u) => u.id === target.id ? {
           ...u, name: values.name.trim(), email: values.email.trim().toLowerCase(),
           phone: values.phone?.trim(), nationalId: values.nationalId?.trim(), role: values.role,
@@ -329,7 +336,13 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
       apiMessage.error(error instanceof Error ? error.message : "عملیات حساب ورود انجام نشد.");
     }
   };
-  const remove = () => {
+  const remove = async () => {
+    if (person.authUserId) {
+      const response = await api("/v1/users/" + person.authUserId, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_active: false }),
+      });
+      if (!response.ok) { apiMessage.error("غیرفعال‌سازی حساب ورود ناموفق بود."); return; }
+    }
     saveUsers(portal, readUsers(portal).filter((u) => u.id !== id));
     apiMessage.success("پروفایل حذف شد.");
     back();
@@ -371,7 +384,7 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
             <Popconfirm title="رمز موقت جدید ایجاد شود؟" description="پس از ورود، تغییر رمز برای کاربر اجباری خواهد بود." okText="ایجاد رمز" cancelText="انصراف" onConfirm={() => void issue()}>
               <Button icon={<KeyOutlined />}>ایجاد رمز موقت</Button>
             </Popconfirm>
-            <Popconfirm title={`«${person.name}» حذف شود؟`} okText="حذف" cancelText="انصراف" onConfirm={remove}>
+            <Popconfirm title={`«${person.name}» حذف شود؟`} okText="حذف" cancelText="انصراف" onConfirm={() => void remove()}>
               <Button danger icon={<DeleteOutlined />}>حذف</Button>
             </Popconfirm>
           </Space>
