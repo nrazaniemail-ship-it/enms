@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 export type Standard = { slug: string; code: string; edition: string; title_fa: string; status: string; kind: string;
-  certifiable: boolean; verified: boolean; verified_on: string | null; source: string; role_fa: string; path_available: boolean };
+  certifiable: boolean; verified: boolean; verified_on: string | null; source: string; role_fa: string; path_available: boolean; path_level: "detailed" | "starter" | "unavailable" };
 type Row = { id: number; name: string; standard: string; edition: string; goal: string; target_date: string | null; progress: { done: number; total: number } };
 
 export function ProjectsPage() {
@@ -45,9 +45,10 @@ export function ProjectsPage() {
             }}>
             <ProFormText name="name" label="نام پروژه" rules={[{ required: true, min: 2 }]} />
             <ProFormSelect name="standard" label="استاندارد هدف" rules={[{ required: true }]}
+              extra="استانداردهای دارای بسته تفصیلی یا بسته آغازین قابل انتخاب‌اند؛ اسناد مرجع/پیش‌نویس خارج از دامنه پروژه اجرایی غیرفعال‌اند."
               fieldProps={{ onChange: (v: string) => setSlug(v), showSearch: true }}
               options={stds.map((s) => ({ value: s.slug, disabled: !s.path_available,
-                label: `${s.edition}${s.path_available ? "" : " (مسیر اجرا هنوز تعریف نشده)"}` }))} />
+                label: `${s.code} — ${s.edition}${s.path_level === "starter" ? " · بسته آغازین" : s.path_level === "detailed" ? " · بسته تفصیلی" : " · خارج از دامنه اجرای باشگاه"}` }))} />
             <ProFormSelect name="goal" label="هدف" rules={[{ required: true }]}
               extra={chosen && !chosen.certifiable ? "این استاندارد گواهی‌پذیر نیست؛ فقط پیاده‌سازی." : undefined}
               options={[{ value: "implementation", label: "پیاده‌سازی" },
