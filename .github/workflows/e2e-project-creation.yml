@@ -7,7 +7,7 @@ on:
       - "e2e/**"
       - ".github/workflows/e2e-project-creation.yml"
   push:
-    branches: [fix/project-standard-target-options]
+    branches: [fix/project-standard-target-options, feat/local-first-energy-workspaces]
     paths:
       - "frontend/**"
       - "e2e/**"
