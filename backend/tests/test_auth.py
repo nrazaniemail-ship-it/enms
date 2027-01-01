@@ -43,6 +43,7 @@ def test_header_alone_gives_no_access(auth):
 def test_csrf_logout_and_revocation(auth):
     assert login(auth).status_code == 200
     assert boundary(auth, {}).status_code == 403
+    assert auth.post("/v1/auth/logout").status_code == 403
     assert boundary(auth, csrf(auth)).status_code == 201
     stolen = auth.cookies["nemo_session"]
     assert auth.post("/v1/auth/logout", headers=csrf(auth)).status_code == 204
@@ -154,3 +155,33 @@ def test_new_portal_user_gets_temporary_password_and_forced_rotation(auth):
     assert login_response.status_code == 200
     assert login_response.json()["must_change_password"] is True
     assert auth.post("/v1/auth/login", json={"username": "new-assessor", "password": "1567", "portal": "club"}).status_code == 401
+
+
+def test_portal_sessions_are_separate_and_bound_to_their_memberships(auth):
+    from fastapi.testclient import TestClient
+
+    db = next(app.dependency_overrides[get_session]())
+    user = User(username="dual-portal-user", password_hash=core.hasher.hash(PW))
+    db.add(user)
+    db.flush()
+    db.add_all([
+        Membership(user_id=user.id, tenant_id=301, role="club_head", portal="club"),
+        Membership(user_id=user.id, tenant_id=302, role="center_head", portal="center"),
+    ])
+    db.commit()
+
+    club_client = TestClient(app, base_url="https://testserver")
+    center_client = TestClient(app, base_url="https://testserver")
+    club_login = club_client.post("/v1/auth/login", json={"username": user.username, "password": PW, "portal": "club"})
+    center_login = center_client.post("/v1/auth/login", json={"username": user.username, "password": PW, "portal": "center"})
+    assert club_login.status_code == center_login.status_code == 200
+    assert club_client.get("/v1/auth/me").json()["portal"] == "club"
+    assert center_client.get("/v1/auth/me").json()["portal"] == "center"
+    assert club_client.cookies["nemo_session"] != center_client.cookies["nemo_session"]
+
+    # Each cookie remains tied to its original membership; switching the browser's intended portal
+    # cannot mutate the server-side session's tenant or role.
+    assert club_client.get("/v1/users").status_code == 200
+    assert center_client.get("/v1/users").status_code == 200
+    assert club_client.get("/v1/auth/me").json()["tenant_id"] == 301
+    assert center_client.get("/v1/auth/me").json()["tenant_id"] == 302
