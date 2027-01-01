@@ -96,3 +96,61 @@ def test_temporary_password_requires_rotation_before_domain_access(auth):
     auth.cookies.clear()
     again = auth.post("/v1/auth/login", json={"username": "temp-user", "password": "a-strong-new-password", "portal": "club"})
     assert again.status_code == 200 and again.json()["must_change_password"] is False
+
+def test_portal_bulk_reset_is_tenant_and_portal_scoped(auth):
+    from app.auth.models import AuthSession
+
+    db = next(app.dependency_overrides[get_session]())
+    admin_user = User(username="club-admin", password_hash=core.hasher.hash(PW))
+    club_user = User(username="club-member", password_hash=core.hasher.hash(PW))
+    center_user = User(username="center-member", password_hash=core.hasher.hash(PW))
+    other_tenant_user = User(username="other-club-member", password_hash=core.hasher.hash(PW))
+    db.add_all([admin_user, club_user, center_user, other_tenant_user])
+    db.flush()
+    db.add_all([
+        Membership(user_id=admin_user.id, tenant_id=50, role="club_head", portal="club"),
+        Membership(user_id=club_user.id, tenant_id=50, role="operator", portal="club"),
+        Membership(user_id=center_user.id, tenant_id=50, role="assessor", portal="center"),
+        Membership(user_id=other_tenant_user.id, tenant_id=51, role="operator", portal="club"),
+    ])
+    db.commit()
+
+    response = auth.post("/v1/auth/login", json={"username": "club-admin", "password": PW, "portal": "club"})
+    assert response.status_code == 200
+    result = auth.post("/v1/users/password/reset-all", headers=csrf(auth))
+    assert result.status_code == 200
+    assert result.json() == {"reset_count": 2, "portal": "club", "must_change_password": True}
+
+    db.expire_all()
+    for user_id in (admin_user.id, club_user.id):
+        user = db.get(User, user_id)
+        assert user.must_change_password is True
+        assert core.verify(user.password_hash, "1567")
+    for user_id in (center_user.id, other_tenant_user.id):
+        user = db.get(User, user_id)
+        assert user.must_change_password is False
+        assert core.verify(user.password_hash, PW)
+
+    # The reset revokes the administrator's own session too.
+    assert auth.get("/v1/auth/me").status_code == 401
+
+
+def test_new_portal_user_gets_temporary_password_and_forced_rotation(auth):
+    db = next(app.dependency_overrides[get_session]())
+    admin_user = User(username="center-admin", password_hash=core.hasher.hash(PW))
+    db.add(admin_user)
+    db.flush()
+    db.add(Membership(user_id=admin_user.id, tenant_id=70, role="center_head", portal="center"))
+    db.commit()
+
+    assert auth.post("/v1/auth/login", json={"username": "center-admin", "password": PW, "portal": "center"}).status_code == 200
+    created = auth.post("/v1/users", json={"username": "new-assessor", "role": "assessor"}, headers=csrf(auth))
+    assert created.status_code == 201
+    assert created.json()["portal"] == "center"
+    assert created.json()["must_change_password"] is True
+
+    auth.cookies.clear()
+    login_response = auth.post("/v1/auth/login", json={"username": "new-assessor", "password": "1567", "portal": "center"})
+    assert login_response.status_code == 200
+    assert login_response.json()["must_change_password"] is True
+    assert auth.post("/v1/auth/login", json={"username": "new-assessor", "password": "1567", "portal": "club"}).status_code == 401
