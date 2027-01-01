@@ -118,7 +118,7 @@ def test_the_tenant_does_not_leak_through_the_connection_pool():
 
 def test_end_to_end_a_leaky_endpoint_is_contained_by_the_database(pg, client):  # noqa: F811
     for h, n in ((H, "mine"), ({"X-Tenant-ID": "2"}, "theirs")):
-        assert client.post("/v1/projects", headers=h, json={"name": f"proj {n}", "standard": "iso-50006", "goal": "implementation"}).status_code == 201
+        assert client.post("/v1/projects", headers=h, json={"name": f"proj {n}", "standard": "iso-50006", "supply_chain_position": "steelmaking", "goal": "implementation"}).status_code == 201
     mini = FastAPI()
     mini.dependency_overrides = app.dependency_overrides             # same test identity stubs as the real app
     @mini.get("/leaky")
