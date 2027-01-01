@@ -181,6 +181,8 @@ def test_new_portal_user_gets_single_use_activation_grant(auth):
     created = auth.post("/v1/users", json={"username": "new-assessor", "display_name": "New Assessor", "email": "new-assessor@example.test", "role": "assessor"}, headers=csrf(auth))
     assert created.status_code == 201
     assert created.json()["portal"] == "center"
+    assert created.json()["username"] == "new-assessor"
+    assert created.json()["display_name"] == "New Assessor"
     assert created.json()["must_change_password"] is True
     assert "recovery_token" not in created.json()
     from app.auth.models import AuthOutbox
@@ -192,6 +194,8 @@ def test_new_portal_user_gets_single_use_activation_grant(auth):
     activation = parse_qs(urlparse(link).fragment)["token"][0]
     assert auth.post("/v1/auth/recovery/redeem", json={"token": activation, "new_password": "new-assessor-strong-password"}).status_code == 204
 
+    auth.cookies.clear()
+    assert auth.post("/v1/auth/login", json={"username": "New Assessor", "password": "new-assessor-strong-password", "portal": "center"}).status_code == 401
     auth.cookies.clear()
     login_response = auth.post("/v1/auth/login", json={"username": "new-assessor", "password": "new-assessor-strong-password", "portal": "center"})
     assert login_response.status_code == 200
