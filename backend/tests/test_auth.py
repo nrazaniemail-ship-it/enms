@@ -185,3 +185,21 @@ def test_portal_sessions_are_separate_and_bound_to_their_memberships(auth):
     assert center_client.get("/v1/users").status_code == 200
     assert club_client.get("/v1/auth/me").json()["tenant_id"] == 301
     assert center_client.get("/v1/auth/me").json()["tenant_id"] == 302
+
+
+def test_login_requires_json_and_throttles_ip_failures(auth):
+    from app.config import get_settings
+
+    settings = get_settings()
+    original_limit = settings.ip_max_failures
+    settings.ip_max_failures = 2
+    try:
+        form = auth.post("/v1/auth/login", data={"username": "missing", "password": "wrong"})
+        assert form.status_code == 415
+        for _ in range(2):
+            response = auth.post("/v1/auth/login", json={"username": "missing", "password": "wrong"})
+            assert response.status_code == 401
+        limited = auth.post("/v1/auth/login", json={"username": "missing", "password": "wrong"})
+        assert limited.status_code == 429
+    finally:
+        settings.ip_max_failures = original_limit
