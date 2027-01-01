@@ -152,6 +152,12 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
             if valid:
                 _event(db, request, "mfa_recovery_code_used", user.id, portal=body.portal, tenant_id=member.tenant_id)
         if not valid:
+            if bucket is None:
+                bucket = AuthLoginBucket(key_hash=throttle_digest, window_started_at=now, failures=0)
+                db.add(bucket)
+            bucket.failures += 1
+            if bucket.failures >= cfg.ip_max_failures:
+                bucket.blocked_until = now + timedelta(minutes=cfg.lock_minutes)
             user.failed_count += 1
             if user.failed_count >= cfg.max_failures:
                 user.locked_until, user.failed_count = now + timedelta(minutes=cfg.lock_minutes), 0
