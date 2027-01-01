@@ -6,6 +6,7 @@ import { ProLayout } from "@ant-design/pro-components";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { PORTAL_REGISTRY, getPortalMenu, type PortalDefinition } from "./PortalRegistry";
 import { useCenterPortal, useClubPortal } from "./PortalContexts";
+import { api } from "./api";
 
 type PortalPreferences = { startCollapsed?: boolean; theme?: "light" | "dark" | "system"; fontSize?: number; density?: "compact" | "comfortable"; palette?: string; fontFamily?: string; menuLayout?: "side" | "top"; showBook?: boolean; showGuide?: boolean; floatingSide?: "left" | "right" };
 function readPreferences(key: string): PortalPreferences {
@@ -17,6 +18,8 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
   const navigate = useNavigate();
   const [preferences, setPreferences] = useState(() => readPreferences(portal.settingsKey));
   const [collapsed, setCollapsed] = useState(() => Boolean(preferences.startCollapsed));
+  const [username, setUsername] = useState("کاربر");
+  useEffect(() => { let alive = true; void api("/v1/auth/me").then(async (r) => { if (r.ok) { const d = await r.json() as { username?: string }; if (alive) setUsername(d.username ?? "کاربر"); } }).catch(() => undefined); return () => { alive = false; }; }, [portal.id]);
   useEffect(() => {
     const sync = () => {
       const next = readPreferences(portal.settingsKey);
@@ -53,6 +56,11 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
       collapsed={collapsed}
       onCollapse={setCollapsed}
       title={portal.title}
+      headerRender={() => <header className="nemo-topbar">
+        <div className="nemo-topbar-brand"><img src={`${import.meta.env.BASE_URL}nemo-logo.png`} alt="نمو"/><div><strong>نمو</strong><small>سامانه مدیریت انرژی</small></div></div>
+        <div className="nemo-topbar-portal">{portalName}</div>
+        <Space className="nemo-topbar-user"><Avatar icon={<UserOutlined/>}/><Typography.Text>{username}</Typography.Text><Button size="small" icon={<LogoutOutlined/>} onClick={() => { void api("/v1/auth/logout", { method: "POST" }).then((r) => { if (r.ok || r.status === 401) navigate("/"); else Modal.error({ title: "خروج ناموفق بود", content: "ارتباط با سرویس احراز هویت را بررسی کنید." }); }).catch(() => Modal.error({ title: "خروج ناموفق بود" })); }}>خروج</Button></Space>
+      </header>}
       logo={<img src={`${import.meta.env.BASE_URL}nemo-logo.png`} alt="نمو" style={{ width: 42, height: 42, objectFit: "contain" }} />}
       layout={preferences.menuLayout === "top" ? "top" : "mix"}
       location={{ pathname }}
