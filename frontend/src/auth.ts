@@ -4,6 +4,7 @@ import { API_CONFIGURED, api, setCsrfToken } from "./api";
 export interface NemoIdentity {
   id: string;
   username: string;
+  email?: string;
   role: "admin" | "energy_manager" | "plant_engineer" | "operator" | "auditor" | "executive" | "club_head" | "center_head" | "lead_assessor" | "assessor" | "center_staff" | "excellence_officer" | "declaration_editor";
   tenant_id: number;
   portal: "center" | "club";
@@ -22,9 +23,9 @@ async function readIdentity(): Promise<NemoIdentity | null> {
 
 /** Real cookie-session authentication. Backend remains the authority for identity and permissions. */
 export const authProvider: AuthProvider = {
-  login: async ({ username, password, portal = "club" }) => {
+  login: async ({ email, username, password, portal = "club" }) => {
     if (!API_CONFIGURED) return { success: false, error: { name: "API_NOT_CONFIGURED", message: "نشانی Backend تنظیم نشده است" } };
-    const response = await api("/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password, portal }) });
+    const response = await api("/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email ?? username, password, portal }) });
     if (!response.ok) {
       const message = response.status === 429 ? "تعداد تلاش‌ها بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید" : "نام کاربری یا رمز عبور معتبر نیست";
       return { success: false, error: { name: "LOGIN_FAILED", message } };
