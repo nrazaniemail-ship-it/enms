@@ -33,7 +33,7 @@ class Settings(BaseSettings):
             raise ValueError("SMTP authentication requires STARTTLS")
         return self
 
-    session_hours: int = 8
+    session_hours: int = 12
     session_idle_minutes: int = 30
     password_change_session_minutes: int = 10
     max_failures: int = 5
