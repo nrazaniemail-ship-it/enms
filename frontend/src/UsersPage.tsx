@@ -191,7 +191,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
       <Form.Item name="name" label="نام و نام خانوادگی" rules={[{ required: true, message: "نام را وارد کنید." }]}><Input maxLength={120} /></Form.Item>
       <Form.Item name="email" label="ایمیل (نام کاربری ورود)" rules={[{ required: true, type: "email", message: "ایمیل معتبر وارد کنید." }]}><Input dir="ltr" /></Form.Item>
       <Form.Item name="phone" label="تلفن همراه"><Input dir="ltr" /></Form.Item>
-      <Form.Item name="nationalId" label="کد ملی" rules={[{ pattern: /^\\d{10}$/, message: "کد ملی باید ۱۰ رقم باشد." }]}><Input dir="ltr" maxLength={10} inputMode="numeric" /></Form.Item>
+      <Form.Item name="nationalId" label="کد ملی" rules={[{ pattern: /^\d{10}$/, message: "کد ملی باید ۱۰ رقم باشد." }]}><Input dir="ltr" maxLength={10} inputMode="numeric" /></Form.Item>
       <Form.Item name="role" label={center ? "نقش اصلی" : "وظیفه (جایگاه)"} rules={[{ required: true }]}>
         <Select options={roleOptions} />
       </Form.Item>
