@@ -6,7 +6,8 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import { DownloadOutlined, UploadOutlined } from "@ant-design/icons";
 import { SettingsPage } from "./SettingsPage";
-import { UsersPage, ROLES } from "./UsersPage";
+import { ROLES } from "./UsersPage";
+import { PageHeading } from "./PageHeading";
 
 type Portal = "center" | "club";
 type Preferences = {
@@ -134,7 +135,6 @@ function AccessTab() {
     <Alert type="info" showIcon message="ماتریس نقش‌های فعلی API"
       description="این جدول وضعیت مجوزهای پیاده‌سازی‌شده در Backend را نمایش می‌دهد و قابل ویرایش از رابط کاربری نیست؛ کنترل دسترسی واقعی در سرور اعمال می‌شود." />
     <Card size="small" title="نقش‌ها و سطح دسترسی"><Table<RoleRow> rowKey="role" size="small" pagination={false} dataSource={roleRows} columns={columns} scroll={{ x: true }} /></Card>
-    <Card size="small" title="مدیریت کاربران"><UsersPage /></Card>
   </Space>;
 }
 
@@ -196,15 +196,19 @@ export function PortalSettingsPage({ portal }: { portal: Portal }) {
     { key: "sample", label: "نمونه‌کار", children: <SampleTab portal={portal} /> },
     { key: "about", label: "راهنما و درباره", children: <AboutTab portal={portal} /> },
   ];
-  return <div style={{ padding: 24 }}>
+  return <div className="page-stack" style={{ padding: 24 }}>
     {holder}
-    <Typography.Title level={3}>تنظیمات {portal === "center" ? "مرکز انرژی" : "باشگاه انرژی"}</Typography.Title>
-    <Typography.Paragraph type="secondary">{portal === "center" ? "پیکربندی محیط ارزیابی، کنترل دسترسی و هویت گزارش‌های مرکز انرژی" : "پیکربندی محیط پیاده‌سازی استانداردها و مدیریت انرژی سازمان"}</Typography.Paragraph>
-    <Card>
-      <Space wrap style={{ marginBottom: 16 }}>
+    <PageHeading
+      title={portal === "center" ? "تنظیمات مرکز انرژی" : "تنظیمات باشگاه انرژی"}
+      subtitle={portal === "center"
+        ? "مدیریت هویت مرکز، نقش‌ها و دسترسی‌های ارزیابی"
+        : "پیکربندی محیط پیاده‌سازی استانداردهای انرژی و مدیریت سازمان"}
+      extra={<Space wrap>
         <Button icon={<DownloadOutlined />} onClick={() => { downloadSettings(portal, value); api.success("فایل تنظیمات این محیط آماده شد."); }}>پشتیبان تنظیمات</Button>
         <Upload accept=".json,application/json" showUploadList={false} beforeUpload={importSettings}><Button icon={<UploadOutlined />}>بازیابی تنظیمات</Button></Upload>
-      </Space>
+      </Space>}
+    />
+    <Card className="content-card">
       <Tabs destroyInactiveTabPane items={items} />
     </Card>
   </div>;
