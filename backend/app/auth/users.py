@@ -18,6 +18,7 @@ router = APIRouter(prefix="/v1/users", tags=["users"])
 
 class NewUser(BaseModel):
     username: str = Field(pattern=r"^[A-Za-z0-9._@+-]{3,64}$")
+    email: str | None = Field(default=None, max_length=254)
     role: str
 
 
@@ -39,7 +40,7 @@ def _log(db, request, ctx, kind, target):
 
 
 def _out(u: User, m: Membership):
-    return {"id": u.id, "username": u.username, "role": m.role, "portal": m.portal, "is_active": u.is_active, "must_change_password": u.must_change_password}
+    return {"id": u.id, "username": u.username, "email": u.email, "role": m.role, "portal": m.portal, "is_active": u.is_active, "must_change_password": u.must_change_password}
 
 
 def _member(db, ctx, user_id):
@@ -60,9 +61,11 @@ def list_users(ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_sessi
 @router.post("", status_code=201)
 def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
     _check_role(body.role, ctx.session.portal)
+    if body.email is not None and ("@" not in body.email or body.email.strip() != body.email):
+        raise HTTPException(422, "valid email is required")
     try:
         activation_token = secrets.token_urlsafe(32)
-        u = User(username=body.username.lower(), password_hash=hasher.hash(secrets.token_urlsafe(48)),
+        u = User(username=body.username.lower(), email=body.email.lower() if body.email else None, password_hash=hasher.hash(secrets.token_urlsafe(48)),
                  must_change_password=False, recovery_token_hash=sha(activation_token),
                  recovery_token_expires_at=utcnow() + timedelta(minutes=20), recovery_token_portal=ctx.session.portal,
                  recovery_token_tenant_id=ctx.session.tenant_id)
@@ -114,7 +117,7 @@ def reset_password(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
                .values(revoked_at=utcnow()))
     _log(db, request, ctx, "password_recovery_grant_issued", user.id)
     db.commit()
-    return {"id": user.id, "username": user.username, "portal": membership.portal,
+    return {"id": user.id, "username": user.username, "email": user.email, "portal": membership.portal,
             "recovery_token": token, "expires_in_seconds": 1200, "single_use": True}
 
 
@@ -134,7 +137,7 @@ def reset_all_passwords(request: Request, ctx: Ctx = Depends(portal_admin), db: 
         user.mfa_enabled, user.mfa_secret_encrypted, user.mfa_last_counter = False, None, None
         user.mfa_pending_expires_at, user.recovery_code_hashes = None, []
         user.failed_count, user.locked_until = 0, None
-        grants.append({"id": user.id, "username": user.username, "recovery_token": token})
+        grants.append({"id": user.id, "username": user.username, "email": user.email, "recovery_token": token})
     user_ids = [user.id for user in rows]
     if user_ids:
         db.execute(update(AuthSession).where(
