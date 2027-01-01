@@ -9,7 +9,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth.core import PORTAL_ROLES, Ctx, portal_admin, hasher
+from app.auth.core import PORTAL_ROLES, Ctx, portal_admin, hasher, sha
 from app.auth.models import AuthSession, Membership, SecurityEvent, User, utcnow
 from app.db import get_session
 
@@ -98,7 +98,7 @@ def reset_password(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
     token = secrets.token_urlsafe(32)
     user.password_hash = hasher.hash(secrets.token_urlsafe(48))
     user.must_change_password = False
-    user.recovery_token_hash = __import__("hashlib").sha256(token.encode()).hexdigest()
+    user.recovery_token_hash = sha(token)
     user.recovery_token_expires_at = utcnow() + timedelta(minutes=20)
     user.mfa_enabled, user.mfa_secret_encrypted, user.mfa_last_counter = False, None, None
     user.mfa_pending_expires_at, user.recovery_code_hashes = None, []
