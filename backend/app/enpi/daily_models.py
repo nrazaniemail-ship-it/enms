@@ -19,6 +19,8 @@ class EnergyMeter(Base):
     name: Mapped[str] = mapped_column(String(160))
     carrier: Mapped[str] = mapped_column(String(32))
     unit: Mapped[str] = mapped_column(String(16))
+    min_daily_value: Mapped[Decimal | None] = mapped_column(Numeric(20, 4))
+    max_daily_value: Mapped[Decimal | None] = mapped_column(Numeric(20, 4))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_by: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
