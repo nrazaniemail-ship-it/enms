@@ -179,7 +179,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         declarationExperience: target.declarationExperience, assessmentExperience: target.assessmentExperience,
         qualificationStatus: target.qualificationStatus, active: target.active,
       });
-      else form.setFieldsValue({ role: center ? "assessor" : "operator", roles: ["assessor"], directoryType: "assessor", active: true, specialties: [] });
+      else form.setFieldsValue({ role: center ? "assessor" : "declaration_editor", roles: ["assessor"], directoryType: "assessor", active: true, specialties: [], declarationExperience: 0, assessmentExperience: 0 });
     }}>
     {holder}
     <Form form={form} layout="vertical" requiredMark={false}>
@@ -187,7 +187,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
       <Form.Item name="email" label="ایمیل (نام کاربری ورود)" rules={[{ required: true, type: "email", message: "ایمیل معتبر وارد کنید." }]}><Input dir="ltr" /></Form.Item>
       <Form.Item name="phone" label="تلفن همراه"><Input dir="ltr" /></Form.Item>
       <Form.Item name="nationalId" label="کد ملی" rules={[{ pattern: /^\\d{10}$/, message: "کد ملی باید ۱۰ رقم باشد." }]}><Input dir="ltr" maxLength={10} inputMode="numeric" /></Form.Item>
-      <Form.Item name="role" label={center ? "نقش اصلی" : "نقش سازمانی"} rules={[{ required: true }]}>
+      <Form.Item name="role" label={center ? "نقش اصلی" : "وظیفه (جایگاه)"} rules={[{ required: true }]}>
         <Select options={roleOptions} />
       </Form.Item>
       {center && <>
