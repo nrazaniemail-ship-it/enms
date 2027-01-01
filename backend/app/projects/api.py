@@ -16,6 +16,16 @@ from app.projects.models import OrgProject, ProjectEvidence, ProjectStep
 from app.standards import catalog, paths
 
 router = APIRouter(tags=["projects"])
+STEEL_CHAIN_POSITIONS = {
+    "iron_ore_mining": "استخراج سنگ‌آهن", "concentrate": "تولید کنسانتره",
+    "pelletizing": "گندله‌سازی", "coking": "کک‌سازی", "sintering": "آگلومراسیون",
+    "direct_reduction": "احیای مستقیم", "ironmaking": "آهن‌سازی (کوره بلند)",
+    "steelmaking": "فولادسازی", "continuous_casting": "ریخته‌گری مداوم",
+    "hot_rolling": "نورد گرم", "cold_rolling": "نورد سرد",
+    "coating_finishing": "پوشش‌دهی و تکمیل", "steel_service_center": "مرکز خدمات و برشکاری فولاد",
+    "recycling": "بازیافت و قراضه", "industrial_gases": "تولید و تأمین گازهای صنعتی",
+    "utilities": "تأسیسات و یوتیلیتی", "other": "سایر فعالیت‌های زنجیره فولاد",
+}
 STATUSES = {"todo", "doing", "done", "blocked", "not_applicable"}
 CLOSED = {"done", "not_applicable"}
 WORK = {"todo", "doing", "blocked"}   # setting one of these (or editing the note) counts as working on the step
@@ -24,6 +34,7 @@ WORK = {"todo", "doing", "blocked"}   # setting one of these (or editing the not
 class NewProject(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     standard: str
+    supply_chain_position: str = Field(min_length=2, max_length=48)
     goal: str = Field(pattern="^(implementation|certification)$")
     target_date: date | None = None
 
@@ -88,6 +99,8 @@ def _progress(steps) -> dict:
 
 @router.post("/v1/projects", status_code=201)
 def create_project(body: NewProject, ctx: Ctx = Depends(approver), db: Session = Depends(get_session)):
+    if body.supply_chain_position not in STEEL_CHAIN_POSITIONS:
+        raise HTTPException(422, "unknown steel supply-chain position")
     entry = catalog.get(body.standard)
     if entry is None:
         raise HTTPException(404, "unknown standard")
@@ -98,7 +111,8 @@ def create_project(body: NewProject, ctx: Ctx = Depends(approver), db: Session =
         raise HTTPException(422, "this standard is not certifiable; choose implementation")
     tenant_id = ctx.session.tenant_id
     p = OrgProject(tenant_id=tenant_id, name=body.name, standard=entry["slug"], edition=entry["edition"],
-                   template_version=path["version"], goal=body.goal, target_date=body.target_date,
+                   template_version=path["version"], supply_chain_position=body.supply_chain_position,
+                   goal=body.goal, target_date=body.target_date,
                    created_by=ctx.user.username)
     db.add(p)
     db.flush()
@@ -155,7 +169,7 @@ def void_evidence(project_id: int, code: str, evidence_id: int, body: VoidEviden
 @router.get("/v1/projects")
 def list_projects(tenant_id: int = Depends(reader), db: Session = Depends(get_session)):
     rows = db.scalars(select(OrgProject).where(OrgProject.tenant_id == tenant_id).order_by(OrgProject.id.desc())).all()
-    return [dict(id=p.id, name=p.name, standard=p.standard, edition=p.edition, goal=p.goal, target_date=p.target_date,
+    return [dict(id=p.id, name=p.name, standard=p.standard, edition=p.edition, supply_chain_position=p.supply_chain_position, goal=p.goal, target_date=p.target_date,
                  progress=_progress(_steps(db, p.id))) for p in rows]
 
 
@@ -173,7 +187,7 @@ def get_project(project_id: int, tenant_id: int = Depends(reader), db: Session =
     for q in db.scalars(select(OrgProject).where(OrgProject.tenant_id == tenant_id, OrgProject.standard.in_(refs))
                         .order_by(OrgProject.id.desc())):
         linked[q.standard] = q.id
-    return dict(id=p.id, name=p.name, standard=p.standard, edition=p.edition, goal=p.goal, target_date=p.target_date,
+    return dict(id=p.id, name=p.name, standard=p.standard, edition=p.edition, supply_chain_position=p.supply_chain_position, goal=p.goal, target_date=p.target_date,
                 template_version=p.template_version, created_by=p.created_by, progress=_progress(steps),
                 steps=[dict(code=s.code, phase=s.phase, phase_title=s.phase_title, clause=s.clause, title=s.title,
                             summary=s.summary, depends_on=s.depends_on, route=s.route, ref_standard=s.ref_standard,
