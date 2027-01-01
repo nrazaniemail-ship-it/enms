@@ -5,7 +5,7 @@ import { API_CONFIGURED, api, setCsrfToken } from "./api";
 
 type Portal = "center" | "club";
 type Identity = { id: number; username: string; role: string; portal: Portal; must_change_password: boolean };
-type LoginValues = { username: string; password: string };
+type LoginValues = { username: string; password: string; otp?: string; recovery_code?: string };
 type PasswordValues = { current_password: string; new_password: string; confirm_password: string };
 
 export function PortalAuthGate({ portal, children }: { portal: Portal; children: React.ReactNode }) {
@@ -36,7 +36,7 @@ export function PortalAuthGate({ portal, children }: { portal: Portal; children:
     try {
       const response = await api("/v1/auth/login", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: values.username, password: values.password, portal }),
+        body: JSON.stringify({ username: values.username, password: values.password, portal, otp: values.otp || undefined, recovery_code: values.recovery_code || undefined }),
       });
       if (!response.ok) {
         setError(response.status === 429 ? "تعداد تلاش‌های ناموفق بیش از حد مجاز است؛ بعداً دوباره تلاش کنید." : "نام کاربری یا رمز عبور معتبر نیست.");
@@ -85,7 +85,7 @@ export function PortalAuthGate({ portal, children }: { portal: Portal; children:
       {location.state && (location.state as { passwordChanged?: boolean }).passwordChanged && <Alert type="success" message="رمز عبور تغییر کرد؛ اکنون با رمز جدید وارد شوید." style={{ marginBottom: 16 }} />}
       <Form<LoginValues> layout="vertical" onFinish={(v) => void login(v)}>
         <Form.Item name="username" label="نام کاربری" rules={[{ required: true }]}><Input autoComplete="username" dir="ltr" disabled={!API_CONFIGURED} /></Form.Item>
-        <Form.Item name="password" label="رمز عبور" rules={[{ required: true }]}><Input.Password autoComplete="current-password" dir="ltr" disabled={!API_CONFIGURED} /></Form.Item>
+        <Form.Item name="password" label="رمز عبور" rules={[{ required: true }]}><Input.Password autoComplete="current-password" dir="ltr" disabled={!API_CONFIGURED} /></Form.Item>\n        <Form.Item name="otp" label="کد یک‌بارمصرف (در صورت فعال بودن MFA)" extra="کد شش‌رقمی برنامه احراز هویت را وارد کنید."><Input inputMode="numeric" maxLength={6} dir="ltr" autoComplete="one-time-code" disabled={!API_CONFIGURED} /></Form.Item>\n        <Form.Item name="recovery_code" label="یا کد بازیابی یک‌بارمصرف"><Input dir="ltr" disabled={!API_CONFIGURED} /></Form.Item>
         <Button type="primary" htmlType="submit" block loading={busy} disabled={!API_CONFIGURED}>ورود</Button>
       </Form>
       <Button type="link" block onClick={() => navigate("/")}>بازگشت به انتخاب محیط</Button>
