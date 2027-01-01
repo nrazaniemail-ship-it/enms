@@ -9,7 +9,7 @@ type Policy = { segregation_of_duties: boolean; source: string; reason: string |
 const jalali = (iso: string) => new Intl.DateTimeFormat("fa-IR-u-ca-persian", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso + "Z"));
 
 export function SettingsPage() {
-  const hist = useRef<ActionType>();
+  const hist = useRef<ActionType | undefined>(undefined);
   const [p, setP] = useState<Policy>();
   const [on, setOn] = useState(true);
   const [reason, setReason] = useState("");
