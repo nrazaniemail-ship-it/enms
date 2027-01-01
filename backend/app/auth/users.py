@@ -23,6 +23,14 @@ class NewUser(BaseModel):
     email: str = Field(min_length=5, max_length=254)
     role: str
 
+    @field_validator("display_name")
+    @classmethod
+    def validate_display_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("display name is required")
+        return normalized
+
     @field_validator("email")
     @classmethod
     def validate_email(cls, value: str) -> str:
