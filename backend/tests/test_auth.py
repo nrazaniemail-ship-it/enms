@@ -130,20 +130,25 @@ def test_portal_bulk_reset_is_tenant_and_portal_scoped(auth):
     assert response.status_code == 200
     result = auth.post("/v1/users/password/reset-all", headers=csrf(auth))
     assert result.status_code == 200
-    assert result.json() == {"reset_count": 3, "portal": "club", "must_change_password": True}
+    assert result.json()["reset_count"] == 3
+    grants = result.json()["recovery_grants"]
+    assert len(grants) == 3 and all(len(item["recovery_token"]) >= 40 for item in grants)
 
     db.expire_all()
     for user_id in (admin_user.id, club_user.id):
         user = db.get(User, user_id)
-        assert user.must_change_password is True
-        assert core.verify(user.password_hash, "1567")
+        assert user.must_change_password is False
+        assert not core.verify(user.password_hash, PW)
+        assert not core.verify(user.password_hash, "1567")
+        assert user.recovery_token_hash is not None
     for user_id in (center_user.id, other_tenant_user.id):
         user = db.get(User, user_id)
         assert user.must_change_password is False
         assert core.verify(user.password_hash, PW)
     dual = db.get(User, dual_portal_user.id)
-    assert dual.must_change_password is True
-    assert core.verify(dual.password_hash, "1567")
+    assert dual.must_change_password is False
+    assert not core.verify(dual.password_hash, PW)
+    assert dual.recovery_token_hash is not None
     # The affected account's Center session is also revoked because credentials are global per user.
     assert center_client.get("/v1/auth/me").status_code == 401
 
