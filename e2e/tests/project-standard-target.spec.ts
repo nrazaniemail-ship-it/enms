@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("new project selects ISO 50001 and displays the created project", async ({ page }) => {
+  let submittedStandard: string | undefined;
   const created: Array<{
     id: number;
     name: string;
@@ -50,7 +51,7 @@ test("new project selects ISO 50001 and displays the created project", async ({ 
       const payload = route.request().postDataJSON() as {
         name: string; standard: string; goal: string; target_date: string | null;
       };
-      expect(payload.standard).toBe("iso-50001");
+      submittedStandard = payload.standard;
       const project = {
         id: 501,
         ...payload,
@@ -88,6 +89,7 @@ test("new project selects ISO 50001 and displays the created project", async ({ 
   await expect(page.getByText("پروژه ساخته شد")).toBeVisible();
   await expect(page.getByRole("row", { name: new RegExp(name) })).toBeVisible();
   await expect(page.getByText("ISO 50001").last()).toBeVisible();
+  expect(submittedStandard).toBe("iso-50001");
   expect(created).toHaveLength(1);
   expect(created[0].standard).toBe("iso-50001");
   expect(created[0].goal).toBe("implementation");
