@@ -223,6 +223,10 @@ def rotate_session(request: Request, response: Response, ctx: Ctx = Depends(curr
     old = ctx.session
     if old.purpose != "standard" or not old.family_id:
         raise HTTPException(403, "restricted sessions cannot be rotated")
+    # Serialize concurrent rotations of the same cookie so one predecessor has one successor.
+    db.refresh(old, with_for_update=True)
+    if old.revoked_at or old.replaced_by_id:
+        raise HTTPException(401, "session is no longer active")
     now = utcnow()
     if old.expires_at <= now:
         raise HTTPException(401, "session expired")
