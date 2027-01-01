@@ -13,7 +13,7 @@ from app.auth.models import AuthSession, Membership, User, utcnow
 from app.config import get_settings
 from app.db import bind_tenant, get_session
 
-hasher = PasswordHasher()
+# Match Najat Native Authentication's Argon2id work factors exactly.\n# Explicit parameters prevent library-default drift.\nhasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1, hash_len=32, salt_len=16)
 COOKIE, CSRF_COOKIE = "nemo_session", "nemo_csrf"
 READ = {"admin", "energy_manager", "plant_engineer", "operator", "auditor", "executive", "club_head", "center_head", "lead_assessor", "assessor", "center_staff", "excellence_officer", "declaration_editor"}
 WRITE = {"admin", "energy_manager", "plant_engineer", "club_head"}
