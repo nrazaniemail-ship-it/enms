@@ -113,9 +113,13 @@ def reset_all_passwords(request: Request, ctx: Ctx = Depends(portal_admin), db: 
         user.password_hash = hasher.hash("1567")
         user.must_change_password = True
         user.failed_count, user.locked_until = 0, None
-    db.execute(update(AuthSession).where(
-        AuthSession.tenant_id == ctx.session.tenant_id, AuthSession.portal == ctx.session.portal,
-        AuthSession.revoked_at.is_(None)).values(revoked_at=utcnow()))
+    # Credentials live on the global User record, so every session for an affected
+    # account must be revoked, even if that account also has another portal membership.
+    user_ids = [user.id for user in rows]
+    if user_ids:
+        db.execute(update(AuthSession).where(
+            AuthSession.user_id.in_(user_ids), AuthSession.revoked_at.is_(None)
+        ).values(revoked_at=utcnow()))
     _log(db, request, ctx, "portal_passwords_reset", ctx.user.id)
     db.commit()
     return {"reset_count": len(rows), "portal": ctx.session.portal, "must_change_password": True}
