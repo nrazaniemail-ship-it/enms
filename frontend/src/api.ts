@@ -1,7 +1,7 @@
 import { localFirstFetch } from "./localFirst";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
-export const API_CONFIGURED = false;
+export const API_CONFIGURED = import.meta.env.DEV || Boolean(API_BASE_URL);
 const csrf = () => document.cookie.match(/(?:^|; )nemo_csrf=([^;]+)/)?.[1] ?? "";
 
 /** Local-first mode: domain data is stored in browser storage, never sent to a remote API. */
