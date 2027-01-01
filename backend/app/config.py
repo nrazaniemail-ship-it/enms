@@ -40,6 +40,16 @@ class Settings(BaseSettings):
     cookie_samesite: str = "none"
     cors_origins: str = ""
     mfa_encryption_key: str | None = None
+    outbox_encryption_key: str | None = None
+    auth_throttle_key: str | None = None
+    public_app_url: str = "http://localhost:5173"
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
+    smtp_starttls: bool = True
+    smtp_timeout_seconds: int = 15
     database_url: str = "sqlite:///./dev.db"
     storage_dir: str = "./storage"
     max_upload_mb: int = 20
