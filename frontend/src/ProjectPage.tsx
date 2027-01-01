@@ -10,7 +10,7 @@ type Ev = { id: number; kind: string; title: string; reference: string; added_by
 const KIND: Record<string, string> = { document: "سند", record: "سابقه", link: "لینک", system: "سامانه" };
 type Step = { code: string; phase: string; phase_title: string; clause: string | null; title: string; summary: string;
   depends_on: string[]; route: string | null; ref_standard: string | null; ref_project_id: number | null; status: string; note: string | null; updated_by: string | null; worked_by: string | null; suggested_done: boolean; evidence: Ev[] };
-type Project = { id: number; name: string; standard: string; edition: string; goal: string; target_date: string | null; template_version: number; created_by: string;
+type Project = { id: number; name: string; standard: string; edition: string; supply_chain_position: string | null; goal: string; target_date: string | null; template_version: number; created_by: string;
   progress: { done: number; total: number }; steps: Step[] };
 const STATUS = { todo: "انجام نشده", doing: "در حال انجام", done: "انجام شد", blocked: "متوقف", not_applicable: "قابل اجرا نیست" };
 const COLOR: Record<string, string> = { done: "green", doing: "blue", blocked: "red", not_applicable: "default", todo: "default" };
@@ -59,6 +59,7 @@ export function ProjectPage() {
           <Descriptions size="small" column={{ xs: 1, sm: 2, md: 3 }}>
             <Descriptions.Item label="استاندارد هدف"><span dir="ltr">{p.edition}</span></Descriptions.Item>
             <Descriptions.Item label="هدف پرونده">{p.goal === "certification" ? "پیاده‌سازی و آمادگی گواهی" : "پیاده‌سازی"}</Descriptions.Item>
+            <Descriptions.Item label="جایگاه در زنجیره تأمین">{p.supply_chain_position ?? "تعیین نشده (پروژه قدیمی)"}</Descriptions.Item>
             <Descriptions.Item label="تاریخ هدف">{p.target_date ?? "تعیین نشده"}</Descriptions.Item>
             <Descriptions.Item label="نسخه مسیر اجرایی">{p.template_version.toLocaleString("fa-IR")}</Descriptions.Item>
             <Descriptions.Item label="ایجادکننده">{p.created_by}</Descriptions.Item>
