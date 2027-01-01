@@ -36,7 +36,7 @@ The identity service is independent from browser-local energy workspaces. The Ce
    python -m app.auth.cli center-admin 100 center_head center
    python -m app.auth.cli club-admin 200 admin club
    \`\`\`
-   The CLI prompts for a secure bootstrap password (12+ characters). The portal administrator can then use «بازنشانی رمز همه کاربران» in the relevant portal to issue the approved temporary password to every account in that portal. This revokes active sessions and forces password rotation at next login.
+   The CLI prompts for a secure bootstrap password (12+ characters). The portal administrator can then use «بازنشانی رمز همه کاربران» in the relevant portal to issue individual one-use recovery grants. This revokes active sessions and MFA factors; distribute each grant only to its verified account owner.
 6. New accounts created from the portal user directory receive a cryptographically random, single-use activation grant valid for 20 minutes. The user redeems it to set a private password; the shared temporary password is no longer used for new accounts or admin resets.
 
 ### Security behaviour
@@ -46,7 +46,7 @@ The identity service is independent from browser-local energy workspaces. The Ce
 - Session cookies are HttpOnly; CSRF protection uses a separate cookie and request header.
 - Login failures are throttled and accounts are temporarily locked after repeated failures.
 - Password changes and administrative resets revoke existing sessions.
-- The initial temporary password is not a permanent shared credential: the API blocks domain operations until the user chooses a password of at least 12 characters.
+- Legacy accounts marked for password rotation remain blocked from domain operations until the user chooses a password of at least 12 characters. New accounts use single-use activation grants instead of a shared temporary password.
 - Portal administrators can manage only users in their own tenant and portal.
 - Local-First energy data is not uploaded as part of login or identity operations.
 
