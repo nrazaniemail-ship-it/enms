@@ -6,7 +6,8 @@ import {
 import type { ColumnsType } from "antd/es/table";
 import { DownloadOutlined, UploadOutlined } from "@ant-design/icons";
 import { SettingsPage } from "./SettingsPage";
-import { UsersPage, ROLES } from "./UsersPage";
+import { ROLES } from "./UsersPage";
+import { PageHeading } from "./PageHeading";
 
 type Portal = "center" | "club";
 type Preferences = {
@@ -201,10 +202,6 @@ export function PortalSettingsPage({ portal }: { portal: Portal }) {
     <Typography.Title level={3}>تنظیمات {portal === "center" ? "مرکز انرژی" : "باشگاه انرژی"}</Typography.Title>
     <Typography.Paragraph type="secondary">{portal === "center" ? "پیکربندی محیط ارزیابی، کنترل دسترسی و هویت گزارش‌های مرکز انرژی" : "پیکربندی محیط پیاده‌سازی استانداردها و مدیریت انرژی سازمان"}</Typography.Paragraph>
     <Card>
-      <Space wrap style={{ marginBottom: 16 }}>
-        <Button icon={<DownloadOutlined />} onClick={() => { downloadSettings(portal, value); api.success("فایل تنظیمات این محیط آماده شد."); }}>پشتیبان تنظیمات</Button>
-        <Upload accept=".json,application/json" showUploadList={false} beforeUpload={importSettings}><Button icon={<UploadOutlined />}>بازیابی تنظیمات</Button></Upload>
-      </Space>
       <Tabs destroyInactiveTabPane items={items} />
     </Card>
   </div>;
