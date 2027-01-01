@@ -169,7 +169,7 @@ def test_portal_bulk_reset_is_tenant_and_portal_scoped(auth):
     assert auth.get("/v1/auth/me").status_code == 401
 
 
-def test_new_portal_user_gets_single_use_activation_grant(auth):
+def test_new_portal_user_gets_single_use_email_activation(auth):
     db = next(app.dependency_overrides[get_session]())
     admin_user = User(username="center-admin", password_hash=core.hasher.hash(PW))
     db.add(admin_user)
@@ -331,7 +331,7 @@ def test_email_change_requires_ownership_confirmation(auth):
     assert db.get(User, user.id).email == "sara-old@example.test"
     row = db.scalar(select(AuthOutbox).where(AuthOutbox.recipient == "sara-new@example.test"))
     link = decrypt_outbox_payload(row)["text"].splitlines()[2]
-    token = parse_qs(urlparse(link).query)["token"][0]
+    token = parse_qs(urlparse(link).fragment)["token"][0]
     assert auth.post("/v1/auth/email/change/confirm", json={"token": token}).status_code == 204
     db.expire_all()
     assert db.get(User, user.id).email == "sara-new@example.test"
