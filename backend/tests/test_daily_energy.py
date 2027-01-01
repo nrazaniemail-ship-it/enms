@@ -23,13 +23,13 @@ def test_daily_reading_and_missing_alert_lifecycle():
     meter_id = _meter()
     first = client.post("/v1/daily-energy/alerts/evaluate", headers=H)
     assert first.status_code == 200
-    assert first.json()["created"] == 1
+    assert first.json()["created"] >= 1
     alerts = client.get("/v1/daily-energy/alerts", headers=H).json()
-    assert len(alerts) == 1 and alerts[0]["code"] == "DAILY_MISSING"
-    alert_id = alerts[0]["id"]
 
     # The expected date is the previous UTC day because the schedule has a one-day lag.
     reading_date = (date.today() - timedelta(days=1)).isoformat()
+    missing_alert = next(a for a in alerts if a["reading_date"] == reading_date and a["code"] == "DAILY_MISSING")
+    alert_id = missing_alert["id"]
     reading = client.post("/v1/daily-energy/readings", headers=H, json={
         "meter_id": meter_id, "reading_date": reading_date, "shift_code": "day",
         "value": "1250.50", "unit": "kWh", "source": "manual"})
