@@ -18,6 +18,7 @@ _DUMMY = hasher.hash("timing-equaliser")  # unknown users cost the same as wrong
 class Login(BaseModel):
     username: str = Field(max_length=64)
     password: str = Field(max_length=256)
+    portal: str = Field(default="club", pattern="^(center|club)$")
 
 
 class Change(BaseModel):
@@ -43,7 +44,7 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
         raise HTTPException(429, "too many attempts")
     user = db.scalar(select(User).where(User.username == body.username.strip().lower()))
     ok = verify(user.password_hash if user else _DUMMY, body.password)
-    member = user and db.scalar(select(Membership).where(Membership.user_id == user.id).order_by(Membership.id))
+    member = user and db.scalar(select(Membership).where(Membership.user_id == user.id, Membership.portal == body.portal).order_by(Membership.id))
     locked = bool(user and user.locked_until and user.locked_until > now)
     if not (ok and user and user.is_active and member) or locked:
         if user and not ok and not locked:
@@ -56,19 +57,22 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
     user.failed_count, user.locked_until = 0, None
     token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     ttl = cfg.session_hours * 3600
-    db.add(AuthSession(user_id=user.id, tenant_id=member.tenant_id, token_hash=sha(token), csrf_hash=sha(csrf),
+    db.add(AuthSession(user_id=user.id, tenant_id=member.tenant_id, portal=member.portal, token_hash=sha(token), csrf_hash=sha(csrf),
                        expires_at=now + timedelta(seconds=ttl)))
     _event(db, request, "login_ok", user.id)
     db.commit()
     opts = dict(max_age=ttl, secure=cfg.cookie_secure, samesite="lax")
     response.set_cookie(COOKIE, token, httponly=True, **opts)
     response.set_cookie(CSRF_COOKIE, csrf, **opts)
-    return {"username": user.username, "role": member.role}
+    return {"username": user.username, "role": member.role, "portal": member.portal,
+            "must_change_password": user.must_change_password}
 
 
 @router.get("/me")
 def me(ctx: Ctx = Depends(current)):
-    return {"username": ctx.user.username, "role": ctx.role, "tenant_id": ctx.session.tenant_id}
+    return {"id": ctx.user.id, "username": ctx.user.username, "role": ctx.role,
+            "tenant_id": ctx.session.tenant_id, "portal": ctx.session.portal,
+            "must_change_password": ctx.user.must_change_password}
 
 
 def _revoke(db, user_id, only=None):
@@ -101,4 +105,5 @@ def change(body: Change, request: Request, response: Response, ctx: Ctx = Depend
     if not verify(user.password_hash, body.current_password):
         raise HTTPException(400, "wrong current password")
     user.password_hash = hasher.hash(body.new_password)
+    user.must_change_password = False
     _end(db, request, response, ctx, "password_changed")  # every session is revoked
