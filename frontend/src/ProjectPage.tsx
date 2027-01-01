@@ -10,7 +10,7 @@ type Ev = { id: number; kind: string; title: string; reference: string; added_by
 const KIND: Record<string, string> = { document: "سند", record: "سابقه", link: "لینک", system: "سامانه" };
 type Step = { code: string; phase: string; phase_title: string; clause: string | null; title: string; summary: string;
   depends_on: string[]; route: string | null; ref_standard: string | null; ref_project_id: number | null; status: string; note: string | null; updated_by: string | null; worked_by: string | null; suggested_done: boolean; evidence: Ev[] };
-type Project = { id: number; name: string; standard: string; edition: string; goal: string; target_date: string | null; template_version: number; created_by: string;
+type Project = { id: number; name: string; standard: string; edition: string; goal: string; target_date: string | null; template_version: number; template_kind: "starter" | "detailed"; created_by: string;
   progress: { done: number; total: number }; steps: Step[] };
 const STATUS = { todo: "انجام نشده", doing: "در حال انجام", done: "انجام شد", blocked: "متوقف", not_applicable: "قابل اجرا نیست" };
 const COLOR: Record<string, string> = { done: "green", doing: "blue", blocked: "red", not_applicable: "default", todo: "default" };
@@ -65,9 +65,12 @@ export function ProjectPage() {
             <Descriptions.Item label="شناسه پرونده"><span dir="ltr">#{p.id}</span></Descriptions.Item>
           </Descriptions>
         </ProCard>
-        <Alert type="info" showIcon message={`${p.progress.done.toLocaleString("fa-IR")} از ${p.progress.total.toLocaleString("fa-IR")} گام انجام شده`}
+        <Alert type={p.template_kind === "starter" ? "warning" : "info"} showIcon
+          message={`${p.progress.done.toLocaleString("fa-IR")} از ${p.progress.total.toLocaleString("fa-IR")} گام انجام شده`}
           description={<><Progress percent={p.progress.total ? Math.round((100 * p.progress.done) / p.progress.total) : 0} />
-            مسیر اجرا نسخهٔ {p.template_version.toLocaleString("fa-IR")} است و هنگام ساخت پروژه ثبت شده؛ تغییرات بعدی قالب روی این پروژه اثر نمی‌گذارد.
+            {p.template_kind === "starter"
+              ? "این پرونده با بسته آغازین عمومی نمو ساخته شده است؛ برای ارزیابی انطباق کامل باید بسته تفصیلی استاندارد تکمیل و جایگزین شود."
+              : `مسیر اجرا نسخهٔ ${p.template_version.toLocaleString("fa-IR")} است و هنگام ساخت پروژه ثبت شده؛ تغییرات بعدی قالب روی این پروژه اثر نمی‌گذارد.`}
             شمارهٔ بندها فقط اشاره‌ای به متن استاندارد است؛ آن را با نسخهٔ مجاز خود تطبیق دهید.</>} />
         <AuditPacks projectId={p.id} />
         {phases.map((ph) => (
