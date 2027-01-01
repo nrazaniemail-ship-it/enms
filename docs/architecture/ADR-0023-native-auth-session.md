@@ -25,13 +25,13 @@ This decision follows the actual Najat Native service behavior (opaque random se
 
 ## Required parity work (not yet complete in PR #28)
 
-- Canonical normalized email identity; verified email required for new account provisioning. Existing accounts remain unmigrated until their email is verified.
+- Username is the sole login identifier and is normalized independently from the display name. Email is a contact/delivery destination only; it is never queried as a login credential. New invitations require a syntactically valid email address and verified ownership before the account is considered activated. Existing users retain their usernames; email is added without guessing or backfilling.
 - Argon2id parameters aligned with Najat Native (m=19456, t=2, p=1) and password minimum 12 bytes.
-- Random temporary credential / activation link delivered through SMTP adapter + transactional outbox; force a password-change-only short-lived session until password rotation completes. Do not expose raw grants in admin API responses.
+- Single-use, hashed activation and recovery links delivered to the profile email through an encrypted transactional outbox and SMTP adapter. Raw tokens must never be returned by user-management APIs or logged. Activation and password recovery are distinct flows; temporary password-change sessions are limited to ten minutes.
 - Session rotation and session-family replay/reuse detection; standard absolute lifetime aligned to Najat Native (12 hours), plus configured idle expiry.
 - MFA challenge/enrollment, TOTP replay prevention and one-time recovery codes.
 - Single-use, hashed, short-lived recovery tokens delivered without account enumeration.
-- Database-backed distributed throttling by normalized identity and IP; consistent failure windows and audit events.
+- Database-backed distributed HMAC throttling keyed by normalized username and source IP; consistent failure windows and audit events.
 - Integration and E2E tests for both portals, forced password change, MFA, recovery, revocation, session replay, throttling, invitation and tenant isolation.
 
 ## Rollout constraints
