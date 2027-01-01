@@ -13,9 +13,18 @@ function readPreferences(key: string): PortalPreferences {
 function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const preferences = readPreferences(portal.settingsKey);
+  const [preferences, setPreferences] = useState(() => readPreferences(portal.settingsKey));
   const [collapsed, setCollapsed] = useState(() => Boolean(preferences.startCollapsed));
-  useEffect(() => { setCollapsed(Boolean(readPreferences(portal.settingsKey).startCollapsed)); }, [portal.settingsKey]);
+  useEffect(() => {
+    const sync = () => {
+      const next = readPreferences(portal.settingsKey);
+      setPreferences(next);
+      setCollapsed(Boolean(next.startCollapsed));
+    };
+    sync();
+    window.addEventListener("nemo-settings-changed", sync);
+    return () => window.removeEventListener("nemo-settings-changed", sync);
+  }, [portal.settingsKey]);
   const dark = preferences.theme === "dark" || (preferences.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   const menu = getPortalMenu(portal);
 
