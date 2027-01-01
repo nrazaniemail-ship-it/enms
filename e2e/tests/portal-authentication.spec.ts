@@ -85,3 +85,31 @@ test("portal administrator can reset only the current portal credentials", async
   await expect.poll(() => resetCalled).toBe(true);
   await expect(page).toHaveURL(/\/enms\/$/);
 });
+
+test("activation email link lets a user set a password without exposing the token in an API response", async ({ page }) => {
+  let received: { token: string; new_password: string } | null = null;
+  await page.route("**/v1/auth/recovery/redeem", async (route) => {
+    received = route.request().postDataJSON() as { token: string; new_password: string };
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("reset-password?purpose=activation&token=opaque-one-time-token-value");
+  await page.getByLabel("رمز عبور جدید").fill("new-strong-password-2027");
+  await page.getByLabel("تکرار رمز عبور جدید").fill("new-strong-password-2027");
+  await page.getByRole("button", { name: "ثبت رمز جدید" }).click();
+  await expect(page.getByText("رمز عبور با موفقیت ثبت شد.")).toBeVisible();
+  expect(received).toEqual({ token: "opaque-one-time-token-value", new_password: "new-strong-password-2027" });
+  await expect(page).not.toHaveURL(/token=/);
+});
+
+test("email change link verifies ownership without asking for a password", async ({ page }) => {
+  let received: { token: string } | null = null;
+  await page.route("**/v1/auth/email/change/confirm", async (route) => {
+    received = route.request().postDataJSON() as { token: string };
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("reset-password?purpose=email_change&token=email-verification-token");
+  await page.getByRole("button", { name: "تأیید نشانی ایمیل" }).click();
+  await expect(page.getByText("نشانی ایمیل با موفقیت تأیید شد.")).toBeVisible();
+  expect(received).toEqual({ token: "email-verification-token" });
+  await expect(page).not.toHaveURL(/token=/);
+});
