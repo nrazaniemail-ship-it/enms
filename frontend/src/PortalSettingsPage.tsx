@@ -48,13 +48,6 @@ function readSettings(portal: Portal): Preferences {
 function saveSettings(portal: Portal, value: Preferences) {
   localStorage.setItem(keyOf(portal), JSON.stringify(value));
 }
-function downloadSettings(portal: Portal, value: Preferences) {
-  const blob = new Blob([JSON.stringify({ schema: "nemo-portal-settings-v1", portal, settings: value }, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = `nemo-${portal}-settings.json`; a.click();
-  URL.revokeObjectURL(url);
-}
 const roleRows = [
   { role: "admin", read: true, write: true, approve: true, note: "مدیریت سامانه و سیاست‌های سازمان" },
   { role: "energy_manager", read: true, write: true, approve: true, note: "مدیریت انرژی و تأیید فعالیت‌های مجاز" },
@@ -113,8 +106,8 @@ function ReportHeaderTab({ value, update }: { value: Preferences; update: (v: Pr
     <Alert type="info" showIcon message="هویت و سربرگ خروجی‌ها"
       description="مشخصات این بخش در تنظیمات همین مرورگر ذخیره می‌شود. اتصال آن به قالب‌ساز PDF و Word در مرحله توسعه خروجی‌های گزارش انجام خواهد شد." />
     <Card size="small" title="پیش‌نمایش سربرگ">
-      <div style={{ border: "1px solid #d9d9d9", borderTop: "4px solid #2f4a63", borderRadius: 6, padding: 16, minHeight: 100, display: "flex", alignItems: "center", gap: 16 }}>
-        {value.logo && <img src={value.logo} alt="لوگوی سازمان" style={{ maxWidth: 72, maxHeight: 72, objectFit: "contain" }} />}
+      <div style={{ border: "1px solid #d9d9d9", borderTop: `4px solid ${value.reportColor ?? "#2f4a63"}`, borderRadius: 6, padding: 16, minHeight: 100, display: "flex", alignItems: "center", gap: 16 }}>
+        {value.logo && <img src={value.logo} alt="لوگوی سازمان" style={{ maxWidth: 72, maxHeight: 72, objectFit: "contain" }} />}{value.logo2 && <img src={value.logo2} alt="لوگوی دوم" style={{ maxWidth: 48, maxHeight: 48, objectFit: "contain" }} />}
         <div style={{ flex: 1, textAlign: "center" }}>
           <Typography.Title level={5} style={{ margin: 0 }}>{value.company || "نام سازمان / مرکز"}</Typography.Title>
           <Typography.Text strong>{value.reportTitle}</Typography.Text>
