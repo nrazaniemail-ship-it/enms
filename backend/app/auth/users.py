@@ -63,7 +63,7 @@ def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin
     try:
         activation_token = secrets.token_urlsafe(32)
         u = User(username=body.username.lower(), password_hash=hasher.hash(secrets.token_urlsafe(48)),
-                 must_change_password=False, recovery_token_hash=sha(activation_token),
+                 must_change_password=(ctx.session.portal == "center"), recovery_token_hash=sha(activation_token),
                  recovery_token_expires_at=utcnow() + timedelta(minutes=20), recovery_token_portal=ctx.session.portal,
                  recovery_token_tenant_id=ctx.session.tenant_id)
         db.add(u)
