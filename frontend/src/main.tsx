@@ -1,12 +1,11 @@
 import { ProLayout } from "@ant-design/pro-components";
-import { Authenticated, Refine, useGetIdentity, useLogout } from "@refinedev/core";
+import { Refine, useGetIdentity } from "@refinedev/core";
 import routerProvider from "@refinedev/react-router";
-import { Button, ConfigProvider, Result, Segmented } from "antd";
+import { ConfigProvider, Result, Segmented } from "antd";
 import faIR from "antd/locale/fa_IR";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { authProvider } from "./auth";
-import { LoginPage } from "./LoginPage";
 import { IndicatorsPage } from "./IndicatorsPage";
 import { RegistersPage } from "./RegistersPage";
 import { SettingsPage } from "./SettingsPage";
@@ -31,7 +30,6 @@ const MENUS = {
 function Shell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { mutate: logout } = useLogout();
   const { data: me } = useGetIdentity<{ role: string }>();
   const portal = pathname.startsWith("/provider") ? "provider" : "org";
   return (
@@ -39,7 +37,6 @@ function Shell() {
       route={{ path: "/", routes: [...MENUS[portal], ...(portal === "org" && me?.role === "admin" ? [{ path: "/org/users", name: "کاربران" }, { path: "/org/settings", name: "تنظیمات" }] : [])] }}
       menuItemRender={(item, dom) => <Link to={item.path!}>{dom}</Link>}
       actionsRender={() => [
-        <Button key="out" type="text" onClick={() => logout()}>خروج</Button>,
         <Segmented key="p" value={portal}
           options={[{ label: "سازمان", value: "org" }, { label: "ارزیاب", value: "provider" }]}
           onChange={(v) => navigate(v === "org" ? "/org/projects" : "/provider")} />,
@@ -72,8 +69,7 @@ createRoot(document.getElementById("root")!).render(
       theme={{ token: { colorPrimary: "#2f4a63", borderRadius: 4, fontFamily: "Vazirmatn, Tahoma, sans-serif" } }}>
       <Refine routerProvider={routerProvider} authProvider={authProvider}>
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="*" element={<Authenticated key="app" redirectOnFail="/login"><Shell /></Authenticated>} />
+          <Route path="*" element={<Shell />} />
         </Routes>
       </Refine>
     </ConfigProvider>
