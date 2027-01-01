@@ -45,7 +45,7 @@ test.afterEach(async ({ page }, testInfo) => {
 
 test("landing page loads and both portal entry buttons navigate", async ({ page }) => {
   observe(page);
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.getByRole("heading", { name: "نمو | مدیریت انرژی" })).toBeVisible();
   const center = page.getByRole("button", { name: "ورود به مرکز انرژی" });
   const club = page.getByRole("button", { name: "ورود به باشگاه انرژی" });
@@ -56,7 +56,7 @@ test("landing page loads and both portal entry buttons navigate", async ({ page 
   await expect(page).toHaveURL(/\/center$/);
   await expect(page.getByText("محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها")).toBeVisible();
 
-  await page.goto("/");
+  await page.goto("./");
   await club.click();
   await expect(page).toHaveURL(/\/org\/dashboard$/);
   await expect(page.getByText("باشگاه انرژی").first()).toBeVisible();
@@ -77,7 +77,7 @@ const directRoutes = [
 for (const route of directRoutes) {
   test(`direct navigation: ${route.path}`, async ({ page }) => {
     observe(page);
-    await page.goto(route.path);
+    await page.goto(route.path.replace(/^\\//, ""));
     await expect(page).toHaveURL(route.expected);
     await expect(page.getByText(route.text).first()).toBeVisible();
   });
@@ -85,7 +85,7 @@ for (const route of directRoutes) {
 
 test("legacy club entry redirects to dashboard", async ({ page }) => {
   observe(page);
-  await page.goto("/club");
+  await page.goto("club");
   await expect(page).toHaveURL(/\/org\/dashboard$/);
   await expect(page.getByText("داشبورد").first()).toBeVisible();
 });
