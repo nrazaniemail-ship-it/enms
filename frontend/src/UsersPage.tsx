@@ -406,7 +406,7 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
     <Modal open={!!issued} title={`رمز موقت «${person.name}»`} footer={<Button onClick={() => setIssued(null)}>بستن</Button>} onCancel={() => setIssued(null)}>
       <Alert type="warning" showIcon message="این رمز موقت در سرویس احراز هویت ثبت شده است؛ کاربر باید در نخستین ورود آن را تغییر دهد." />
       <Title level={3} style={{ textAlign: "center", marginTop: 20 }}><span dir="ltr">{issued}</span></Title>
-      <Button icon={<CopyOutlined />} block onClick={() => { if (issued) void navigator.clipboard?.writeText(issued).then(() => api.success("کپی شد.")); }}>کپی رمز</Button>
+      <Button icon={<CopyOutlined />} block onClick={() => { if (issued) void navigator.clipboard?.writeText(issued).then(() => apiMessage.success("کپی شد.")); }}>کپی رمز</Button>
     </Modal>
   </div>;
 }
