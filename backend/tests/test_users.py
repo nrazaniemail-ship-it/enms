@@ -51,7 +51,8 @@ def test_create_validates_and_hides_foreign_usernames(auth):
     h = login(auth, "boss")
     ok = auth.post("/v1/users", json={"username": "Reza", "role": "operator"}, headers=h)
     assert ok.status_code == 201 and ok.json()["username"] == "reza"
-    assert ok.json()["must_change_password"] is True
+    assert ok.json()["must_change_password"] is False
+    assert len(ok.json()["recovery_token"]) >= 40
     assert auth.post("/v1/users", json={"username": "x1y", "role": "operator"}, headers=h).status_code == 201
     assert auth.post("/v1/users", json={"username": "newbie", "role": "god"}, headers=h).status_code == 422
     assert auth.post("/v1/users", json={"username": "other", "role": "operator"}, headers=h).status_code == 409
