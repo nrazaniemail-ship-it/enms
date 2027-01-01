@@ -195,7 +195,7 @@ def test_login_requires_json_and_throttles_ip_failures(auth):
     settings.ip_max_failures = 2
     try:
         form = auth.post("/v1/auth/login", data={"username": "missing", "password": "wrong"})
-        assert form.status_code == 415
+        assert form.status_code == 422  # FastAPI rejects form payloads before the JSON-only handler runs
         for _ in range(2):
             response = auth.post("/v1/auth/login", json={"username": "missing", "password": "wrong"})
             assert response.status_code == 401
