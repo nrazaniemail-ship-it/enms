@@ -64,7 +64,8 @@ def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin
         activation_token = secrets.token_urlsafe(32)
         u = User(username=body.username.lower(), password_hash=hasher.hash(secrets.token_urlsafe(48)),
                  must_change_password=False, recovery_token_hash=sha(activation_token),
-                 recovery_token_expires_at=utcnow() + timedelta(minutes=20))
+                 recovery_token_expires_at=utcnow() + timedelta(minutes=20), recovery_token_portal=ctx.session.portal,
+                 recovery_token_tenant_id=ctx.session.tenant_id)
         db.add(u)
         db.flush()
         m = Membership(user_id=u.id, tenant_id=ctx.session.tenant_id, role=body.role, portal=ctx.session.portal)
@@ -105,6 +106,7 @@ def reset_password(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
     user.must_change_password = False
     user.recovery_token_hash = sha(token)
     user.recovery_token_expires_at = utcnow() + timedelta(minutes=20)
+    user.recovery_token_portal, user.recovery_token_tenant_id = ctx.session.portal, ctx.session.tenant_id
     user.mfa_enabled, user.mfa_secret_encrypted, user.mfa_last_counter = False, None, None
     user.mfa_pending_expires_at, user.recovery_code_hashes = None, []
     user.failed_count, user.locked_until = 0, None
@@ -128,6 +130,7 @@ def reset_all_passwords(request: Request, ctx: Ctx = Depends(portal_admin), db: 
         user.must_change_password = False
         user.recovery_token_hash = __import__("hashlib").sha256(token.encode()).hexdigest()
         user.recovery_token_expires_at = now + timedelta(minutes=20)
+        user.recovery_token_portal, user.recovery_token_tenant_id = ctx.session.portal, ctx.session.tenant_id
         user.mfa_enabled, user.mfa_secret_encrypted, user.mfa_last_counter = False, None, None
         user.mfa_pending_expires_at, user.recovery_code_hashes = None, []
         user.failed_count, user.locked_until = 0, None
