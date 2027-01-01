@@ -15,6 +15,7 @@ def upgrade():
         sa.Column("boundary_id", sa.BigInteger(), sa.ForeignKey("energy_boundary.id"), nullable=False, index=True),
         sa.Column("code", sa.String(48), nullable=False), sa.Column("name", sa.String(160), nullable=False),
         sa.Column("carrier", sa.String(32), nullable=False), sa.Column("unit", sa.String(16), nullable=False),
+        sa.Column("min_daily_value", sa.Numeric(20, 4)), sa.Column("max_daily_value", sa.Numeric(20, 4)),
         sa.Column("active", sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column("created_by", sa.String(64), nullable=False), sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.UniqueConstraint("tenant_id", "code", name="uq_energy_meter_tenant_code"))
