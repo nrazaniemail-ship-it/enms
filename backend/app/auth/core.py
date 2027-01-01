@@ -16,6 +16,10 @@ COOKIE, CSRF_COOKIE = "nemo_session", "nemo_csrf"
 READ = {"admin", "energy_manager", "plant_engineer", "operator", "auditor", "executive", "club_head", "center_head", "lead_assessor", "assessor", "center_staff", "excellence_officer", "declaration_editor"}
 WRITE = {"admin", "energy_manager", "plant_engineer", "club_head"}
 APPROVE = {"admin", "energy_manager", "club_head"}
+PORTAL_ROLES = {
+    "center": {"center_head", "lead_assessor", "assessor", "center_staff", "excellence_officer", "declaration_editor"},
+    "club": {"admin", "club_head", "energy_manager", "plant_engineer", "operator", "auditor", "executive"},
+}
 
 
 def sha(value: str) -> str:
