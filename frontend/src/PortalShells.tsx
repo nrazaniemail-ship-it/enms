@@ -8,6 +8,7 @@ import { PORTAL_REGISTRY, getPortalMenu, type PortalDefinition } from "./PortalR
 import { useCenterPortal, useClubPortal } from "./PortalContexts";
 import { api } from "./api";
 
+type EmailChangeValues = { current_password: string; new_email: string };
 type PortalPreferences = { startCollapsed?: boolean; theme?: "light" | "dark" | "system"; fontSize?: number; density?: "compact" | "comfortable"; palette?: string; fontFamily?: string; menuLayout?: "side" | "top"; showBook?: boolean; showGuide?: boolean; floatingSide?: "left" | "right" };
 function readPreferences(key: string): PortalPreferences {
   try { return JSON.parse(localStorage.getItem(key) ?? "{}") as PortalPreferences; }
@@ -20,8 +21,24 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
   const [collapsed, setCollapsed] = useState(() => Boolean(preferences.startCollapsed));
   const [username, setUsername] = useState("کاربر");
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [emailBusy, setEmailBusy] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [passwordForm] = Form.useForm<{ current_password: string; new_password: string; confirm_password: string }>();
+  const [emailForm] = Form.useForm<EmailChangeValues>();
+  const submitEmailChange = async (values: EmailChangeValues) => {
+    setEmailBusy(true);
+    try {
+      const response = await api("/v1/auth/email/change/request", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current_password: values.current_password, new_email: values.new_email.trim() }),
+      });
+      if (!response.ok) { Modal.error({ title: response.status === 400 ? "رمز فعلی صحیح نیست." : "درخواست تغییر ایمیل انجام نشد." }); return; }
+      setEmailOpen(false); emailForm.resetFields();
+      Modal.success({ title: "پیوند تأیید ارسال شد", content: "برای تأیید مالکیت نشانی جدید، پیوند یک‌بارمصرف به همان ایمیل ارسال شده است. تا پیش از تأیید، ایمیل قبلی معتبر می‌ماند." });
+    } catch { Modal.error({ title: "ارتباط با سرویس هویت برقرار نشد." }); }
+    finally { setEmailBusy(false); }
+  };
   const submitPasswordChange = async (values: { current_password: string; new_password: string; confirm_password: string }) => {
     if (values.new_password !== values.confirm_password) { Modal.error({ title: "تکرار رمز جدید یکسان نیست." }); return; }
     setPasswordBusy(true);
@@ -78,7 +95,7 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
       headerRender={() => <header className="nemo-topbar">
         <div className="nemo-topbar-brand"><img src={`${import.meta.env.BASE_URL}nemo-logo.png`} alt="نمو"/><div><strong>نمو</strong><small>سامانه مدیریت انرژی</small></div></div>
         <div className="nemo-topbar-portal">{portalName}</div>
-        <Space className="nemo-topbar-user"><Avatar icon={<UserOutlined/>}/><Typography.Text>{username}</Typography.Text><Button size="small" onClick={() => setPasswordOpen(true)}>تغییر رمز</Button><Button size="small" icon={<LogoutOutlined/>} onClick={() => { void api("/v1/auth/logout", { method: "POST" }).then((r) => { if (r.ok || r.status === 401) navigate("/"); else Modal.error({ title: "خروج ناموفق بود", content: "ارتباط با سرویس احراز هویت را بررسی کنید." }); }).catch(() => Modal.error({ title: "خروج ناموفق بود" })); }}>خروج</Button></Space>
+        <Space className="nemo-topbar-user"><Avatar icon={<UserOutlined/>}/><Typography.Text>{username}</Typography.Text><Button size="small" onClick={() => setPasswordOpen(true)}>تغییر رمز</Button><Button size="small" onClick={() => setEmailOpen(true)}>تغییر ایمیل</Button><Button size="small" icon={<LogoutOutlined/>} onClick={() => { void api("/v1/auth/logout", { method: "POST" }).then((r) => { if (r.ok || r.status === 401) navigate("/"); else Modal.error({ title: "خروج ناموفق بود", content: "ارتباط با سرویس احراز هویت را بررسی کنید." }); }).catch(() => Modal.error({ title: "خروج ناموفق بود" })); }}>خروج</Button></Space>
       </header>}
       logo={<img src={`${import.meta.env.BASE_URL}nemo-logo.png`} alt="نمو" style={{ width: 42, height: 42, objectFit: "contain" }} />}
       layout={preferences.menuLayout === "top" ? "top" : "mix"}
@@ -103,6 +120,13 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
         {childRoutes.map((route, index) => <Route key={index} path={route.path} element={route.element} />)}
         <Route path="*" element={<Navigate to={portal.id === "center" ? "/center" : "/org/dashboard"} replace />} />
       </Routes>
+      <Modal open={emailOpen} title="تغییر ایمیل تماس" okText="ارسال پیوند تأیید" cancelText="انصراف" confirmLoading={emailBusy}
+        onCancel={() => setEmailOpen(false)} onOk={() => emailForm.submit()} destroyOnClose>
+        <Form form={emailForm} layout="vertical" onFinish={(v) => void submitEmailChange(v)}>
+          <Form.Item name="current_password" label="رمز فعلی" rules={[{ required: true }]}><Input.Password autoComplete="current-password" /></Form.Item>
+          <Form.Item name="new_email" label="ایمیل جدید" rules={[{ required: true, type: "email", message: "ایمیل معتبر وارد کنید." }]}><Input dir="ltr" autoComplete="email" /></Form.Item>
+        </Form>
+      </Modal>
       <Modal open={passwordOpen} title="تغییر رمز عبور" okText="ثبت رمز جدید" cancelText="انصراف" confirmLoading={passwordBusy}
         onCancel={() => setPasswordOpen(false)} onOk={() => passwordForm.submit()} destroyOnClose>
         <Form form={passwordForm} layout="vertical" onFinish={(v) => void submitPasswordChange(v)}>
