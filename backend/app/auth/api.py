@@ -59,6 +59,8 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
     # Serialize PostgreSQL attempts per source IP before evaluating the database-backed window.
     if ip and db.bind and db.bind.dialect.name == "postgresql":
         db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:ip))"), {"ip": ip})
+        # RLS permits this pre-auth query to see only failed-login events for this IP.
+        db.execute(text("SELECT set_config('app.client_ip', :ip, true)"), {"ip": ip})
     recent = db.scalar(select(func.count()).select_from(SecurityEvent).where(
         SecurityEvent.kind == "login_failed", SecurityEvent.ip == ip,
         SecurityEvent.at > now - timedelta(minutes=cfg.lock_minutes)))
