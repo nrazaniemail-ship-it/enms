@@ -21,6 +21,7 @@ import { UsersPage, UserProfilePage } from "./UsersPage";
 import { ImportPage } from "./ImportPage";
 import { DashboardPage } from "./DashboardPage";
 import { PortalSettingsPage } from "./PortalSettingsPage";
+import { DailyEnergyPage } from "./DailyEnergyPage";
 
 export type PortalId = "center" | "club";
 export interface PortalRoute {
@@ -70,6 +71,7 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
       { path: "/org/standards", element: <StandardsPage />, label: "کاتالوگ استانداردها", icon: <AppstoreOutlined />, menu: true },
       { path: "/org/bills/new", element: <BillFormPage />, label: "ثبت قبض", icon: <CloudUploadOutlined />, menu: true },
       { path: "/org/bills", element: <BillsPage />, label: "قبض‌ها", icon: <FileTextOutlined />, menu: true },
+      { path: "/org/daily-energy", element: <DailyEnergyPage />, label: "ثبت روزانه و هشدارها", icon: <ThunderboltOutlined />, menu: true },
       { path: "/org/import", element: <ImportPage />, label: "ورود داده", icon: <DatabaseOutlined />, menu: true },
       { path: "/org/baseline", element: <BaselinePage />, label: "برازش خط مبنا", icon: <FundOutlined />, menu: true },
       { path: "/org/registers", element: <RegistersPage />, label: "ثبت‌های انرژی", icon: <FileTextOutlined />, menu: true },
