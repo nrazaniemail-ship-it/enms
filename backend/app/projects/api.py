@@ -17,14 +17,21 @@ from app.standards import catalog, paths
 
 router = APIRouter(tags=["projects"])
 STEEL_CHAIN_POSITIONS = {
-    "iron_ore_mining": "استخراج سنگ‌آهن", "concentrate": "تولید کنسانتره",
-    "pelletizing": "گندله‌سازی", "coking": "کک‌سازی", "sintering": "آگلومراسیون",
-    "direct_reduction": "احیای مستقیم", "ironmaking": "آهن‌سازی (کوره بلند)",
-    "steelmaking": "فولادسازی", "continuous_casting": "ریخته‌گری مداوم",
-    "hot_rolling": "نورد گرم", "cold_rolling": "نورد سرد",
-    "coating_finishing": "پوشش‌دهی و تکمیل", "steel_service_center": "مرکز خدمات و برشکاری فولاد",
-    "recycling": "بازیافت و قراضه", "industrial_gases": "تولید و تأمین گازهای صنعتی",
-    "utilities": "تأسیسات و یوتیلیتی", "other": "سایر فعالیت‌های زنجیره فولاد",
+    "iron_ore_mining": "استخراج سنگ‌آهن", "beneficiation": "خردایش و فرآوری سنگ‌آهن",
+    "concentrate": "تولید کنسانتره", "pelletizing": "گندله‌سازی", "sintering": "آگلومراسیون",
+    "coking": "کک‌سازی و کک‌متالورژی", "blast_furnace": "آهن‌سازی کوره بلند",
+    "direct_reduction": "احیای مستقیم (گازمحور/زغال‌محور)", "eaf": "فولادسازی کوره قوس الکتریکی",
+    "bof": "فولادسازی کنورتور اکسیژنی", "secondary_metallurgy": "متالورژی ثانویه و پالایش فولاد",
+    "continuous_casting": "ریخته‌گری مداوم", "hot_strip_mill": "نورد گرم تختال و کلاف",
+    "plate_mill": "نورد ورق عریض و سنگین", "bar_rod_mill": "نورد میلگرد و مفتول",
+    "section_mill": "نورد مقاطع", "cold_rolling": "نورد سرد و اسیدشویی",
+    "galvanizing": "گالوانیزه", "color_coating": "رنگی و پوشش‌دهی ورق",
+    "pipe_tube": "لوله و پروفیل", "wire_drawing": "کشش مفتول و محصولات سیمی",
+    "finishing": "تکمیل، عملیات حرارتی و بسته‌بندی", "steel_service_center": "مرکز خدمات و برشکاری فولاد",
+    "scrap_processing": "جمع‌آوری و فرآوری قراضه", "recycling": "بازیافت فولاد",
+    "industrial_gases": "تولید و تأمین گازهای صنعتی", "power_plant": "نیروگاه و تولید برق",
+    "lime_refractories": "آهک، نسوز و مواد کمکی", "utilities": "تأسیسات و یوتیلیتی",
+    "other": "سایر فعالیت‌های زنجیره فولاد",
 }
 STATUSES = {"todo", "doing", "done", "blocked", "not_applicable"}
 CLOSED = {"done", "not_applicable"}
