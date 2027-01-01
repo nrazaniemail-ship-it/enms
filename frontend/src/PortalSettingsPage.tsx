@@ -78,7 +78,7 @@ function AppearanceTab({ portal, value, update }: { portal: Portal; value: Prefe
 
 function ReportHeaderTab({ value, update }: { value: Preferences; update: (v: Preferences) => void }) {
   const [api, holder] = message.useMessage();
-  const set = <K extends keyof Preferences>(k: K, v: Preferences[K]) => update({ ...value, [k]: v });
+  const set = <K extends keyof Preferences,>(k: K, v: Preferences[K]) => update({ ...value, [k]: v });
   return <Space direction="vertical" size={16} style={{ width: "100%" }}>
     {holder}
     <Alert type="info" showIcon message="هویت و سربرگ خروجی‌ها"
