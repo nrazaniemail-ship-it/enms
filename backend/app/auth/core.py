@@ -18,11 +18,11 @@ from app.db import bind_tenant, get_session
 hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1, hash_len=32, salt_len=16)
 COOKIE, CSRF_COOKIE = "nemo_session", "nemo_csrf"
 READ = {"admin", "energy_manager", "plant_engineer", "operator", "auditor", "executive", "club_head", "center_head", "lead_assessor", "assessor", "center_staff", "excellence_officer", "declaration_editor"}
-WRITE = {"admin", "energy_manager", "plant_engineer", "club_head"}
+WRITE = {"admin", "energy_manager", "plant_engineer", "club_head", "declaration_editor"}
 APPROVE = {"admin", "energy_manager", "club_head"}
 PORTAL_ROLES = {
     "center": {"center_head", "lead_assessor", "assessor", "center_staff", "excellence_officer", "declaration_editor"},
-    "club": {"admin", "club_head", "energy_manager", "plant_engineer", "operator", "auditor", "executive"},
+    "club": {"admin", "club_head", "energy_manager", "plant_engineer", "operator", "auditor", "executive", "declaration_editor"},
 }
 
 
