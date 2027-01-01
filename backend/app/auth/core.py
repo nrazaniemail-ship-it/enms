@@ -14,8 +14,8 @@ from app.db import bind_tenant, get_session
 hasher = PasswordHasher()  # Argon2id, library defaults
 COOKIE, CSRF_COOKIE = "nemo_session", "nemo_csrf"
 READ = {"admin", "energy_manager", "plant_engineer", "operator", "auditor", "executive", "club_head", "center_head", "lead_assessor", "assessor", "center_staff", "excellence_officer", "declaration_editor"}
-WRITE = {"admin", "energy_manager", "plant_engineer"}
-APPROVE = {"admin", "energy_manager"}
+WRITE = {"admin", "energy_manager", "plant_engineer", "club_head"}
+APPROVE = {"admin", "energy_manager", "club_head"}
 
 
 def sha(value: str) -> str:
