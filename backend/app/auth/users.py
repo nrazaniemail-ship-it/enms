@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth.core import READ, Ctx, portal_admin, hasher
+from app.auth.core import PORTAL_ROLES, Ctx, portal_admin, hasher
 from app.auth.models import AuthSession, Membership, SecurityEvent, User, utcnow
 from app.db import get_session
 
@@ -24,9 +24,10 @@ class Patch(BaseModel):
     is_active: bool | None = None
 
 
-def _check_role(role: str | None):
-    if role is not None and role not in READ:
-        raise HTTPException(422, f"role must be one of {sorted(READ)}")
+def _check_role(role: str | None, portal: str):
+    allowed = PORTAL_ROLES[portal]
+    if role is not None and role not in allowed:
+        raise HTTPException(422, f"role must be one of {sorted(allowed)} for the {portal} portal")
 
 
 def _log(db, request, ctx, kind, target):
@@ -55,7 +56,7 @@ def list_users(ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_sessi
 
 @router.post("", status_code=201)
 def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
-    _check_role(body.role)
+    _check_role(body.role, ctx.session.portal)
     try:
         u = User(username=body.username.lower(), password_hash=hasher.hash("1567"), must_change_password=True)
         db.add(u)
