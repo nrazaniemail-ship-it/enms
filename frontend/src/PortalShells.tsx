@@ -55,7 +55,7 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
     } catch { Modal.error({ title: "ارتباط با سرویس هویت برقرار نشد." }); }
     finally { setPasswordBusy(false); }
   };
-  useEffect(() => { let alive = true; void api("/v1/auth/me").then(async (r) => { if (r.ok) { const d = await r.json() as { username?: string }; if (alive) setUsername(d.username ?? "کاربر"); } }).catch(() => undefined); return () => { alive = false; }; }, [portal.id]);
+  useEffect(() => { let alive = true; void api("/v1/auth/me").then(async (r) => { if (r.ok) { const d = await r.json() as { username?: string; display_name?: string }; if (alive) setUsername(d.display_name ?? d.username ?? "کاربر"); } }).catch(() => undefined); return () => { alive = false; }; }, [portal.id]);
   useEffect(() => {
     const sync = () => {
       const next = readPreferences(portal.settingsKey);
