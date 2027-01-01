@@ -17,14 +17,27 @@ async function createAndEditProfile(
   await expect(dialog.getByText("پروفایل جدید")).toBeVisible();
   await dialog.getByLabel("نام و نام خانوادگی").fill(originalName);
   await dialog.getByLabel("ایمیل (نام کاربری ورود)").fill(email);
-
-  // Wait for the modal's afterOpenChange handler to apply its default role.
   await expect(dialog.locator(".ant-select-selection-item").first()).toBeVisible();
 
   if (portal === "club") {
     await dialog.getByLabel("سازمان مربوطه").fill("سازمان آزمایشی E2E");
   }
   await dialog.getByRole("button", { name: "ذخیره" }).click();
+  await page.waitForTimeout(300);
+  if (await dialog.isVisible()) {
+    const debug = {
+      portal,
+      validationErrors: await dialog.locator(".ant-form-item-explain-error").allTextContents(),
+      notices: await page.locator(".ant-message-notice-content").allTextContents(),
+      inputs: await dialog.locator("input").evaluateAll((els) => els.map((el) => ({
+        id: (el as HTMLInputElement).id,
+        value: (el as HTMLInputElement).value,
+        name: (el as HTMLInputElement).name,
+      }))),
+      selected: await dialog.locator(".ant-select-selection-item").allTextContents(),
+    };
+    console.log("USER_FORM_DEBUG", JSON.stringify(debug));
+  }
   await expect(dialog).toBeHidden();
 
   const profileLink = page.getByRole("button", { name: `پروفایل ${originalName}` });
