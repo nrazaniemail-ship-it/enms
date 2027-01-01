@@ -16,6 +16,7 @@ type UserRecord = {
   code: string;
   name: string;
   email: string;
+  username?: string;
   phone?: string;
   nationalId?: string;
   role: string;
@@ -32,7 +33,7 @@ type UserRecord = {
   createdAt: string;
 };
 type UserFormValues = {
-  name: string; email: string; phone?: string; nationalId?: string; role: string; roles?: string[];
+  name: string; email: string; username: string; phone?: string; nationalId?: string; role: string; roles?: string[];
   directoryType?: string; organization?: string; specialties?: string[];
   experienceYears?: number; declarationExperience?: number; assessmentExperience?: number; qualificationStatus?: string; active?: boolean;
 };
@@ -127,7 +128,6 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
   const save = async () => {
     const values = await form.validateFields();
     setSaving(true);
-    let activationGrant: string | null = null;
     try {
       const users = readUsers(portal);
       const normalizedEmail = values.email.trim().toLowerCase();
@@ -139,17 +139,16 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         const role = values.role;
         const accountResponse = await api("/v1/users", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: normalizedEmail, role }),
+          body: JSON.stringify({ username: values.username.trim(), email: normalizedEmail, role }),
         });
         if (!accountResponse.ok) {
           const detail = await accountResponse.json().catch(() => ({})) as { detail?: string };
           throw new Error(detail.detail ?? "ایجاد حساب ورود در سرویس هویت انجام نشد.");
         }
-        const account = await accountResponse.json() as { id: number; recovery_token?: string };
-        activationGrant = account.recovery_token ?? null;
+        const account = await accountResponse.json() as { id: number; activation_email_queued: boolean };
         const record: UserRecord = {
           id: newId(), authUserId: account.id, code: makeCode(portal, role, users, center ? Array.from(new Set([role, ...(values.roles ?? [])])) : [role], values.directoryType), name: values.name.trim(),
-          email: values.email.trim().toLowerCase(), phone: values.phone?.trim(), nationalId: values.nationalId?.trim(),
+          email: normalizedEmail, username: values.username.trim().toLowerCase(), phone: values.phone?.trim(), nationalId: values.nationalId?.trim(),
           role, roles: center ? Array.from(new Set([role, ...(values.roles ?? [])])) : [role],
           directoryType: values.directoryType, organization: values.organization,
           specialties: values.specialties ?? [], experienceYears: values.experienceYears,
@@ -167,7 +166,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
           if (!accountUpdate.ok) throw new Error("به‌روزرسانی نقش یا وضعیت حساب ورود ناموفق بود.");
         }
         saveUsers(portal, users.map((u) => u.id === target.id ? {
-          ...u, name: values.name.trim(), email: values.email.trim().toLowerCase(),
+          ...u, name: values.name.trim(), email: values.email.trim().toLowerCase(), username: values.username.trim().toLowerCase(),
           phone: values.phone?.trim(), nationalId: values.nationalId?.trim(), role: values.role,
           roles: center ? Array.from(new Set([values.role, ...(values.roles ?? [])])) : [values.role],
           directoryType: values.directoryType, organization: values.organization,
@@ -178,10 +177,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         } : u));
       }
       onClose();
-      if (activationGrant) Modal.info({ title: "کد فعال‌سازی یک‌بارمصرف حساب", width: 620,
-        content: <><Alert type="warning" message="این کد فقط یک‌بار و تا ۲۰ دقیقه معتبر است. آن را از کانال امن به کاربر تحویل دهید." />
-          <Input.TextArea readOnly autoSize value={activationGrant} dir="ltr" style={{marginTop:12}} />
-          <Button block style={{marginTop:8}} icon={<CopyOutlined />} onClick={() => void navigator.clipboard?.writeText(activationGrant ?? "")}>کپی کد فعال‌سازی</Button></> });
+      if (target === "new") Modal.success({ title: "حساب ایجاد شد", content: "پیوند فعال‌سازی به ایمیل ثبت‌شده کاربر در صف ارسال قرار گرفت. توکن فعال‌سازی در رابط کاربری یا پاسخ API نمایش داده نمی‌شود." });
       else toast.success("پروفایل ذخیره شد.");
       onSaved();
     } catch (error) {
@@ -196,7 +192,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
       if (!open) return;
       form.resetFields();
       if (target && target !== "new") form.setFieldsValue({
-        name: target.name, email: target.email, phone: target.phone, nationalId: target.nationalId, role: target.role,
+        name: target.name, email: target.email, username: target.username ?? "", phone: target.phone, nationalId: target.nationalId, role: target.role,
         roles: target.roles.filter((r) => r !== target.role), directoryType: target.directoryType, organization: target.organization,
         specialties: target.specialties, experienceYears: target.experienceYears,
         declarationExperience: target.declarationExperience, assessmentExperience: target.assessmentExperience,
@@ -207,7 +203,8 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
     {holder}
     <Form form={form} layout="vertical" requiredMark={false}>
       <Form.Item name="name" label="نام و نام خانوادگی" rules={[{ required: true, message: "نام را وارد کنید." }]}><Input maxLength={120} /></Form.Item>
-      <Form.Item name="email" label="ایمیل (نام کاربری ورود)" rules={[{ required: true, type: "email", message: "ایمیل معتبر وارد کنید." }]}><Input dir="ltr" disabled={!!(target && target !== "new" && target.authUserId)} /></Form.Item>
+      <Form.Item name="username" label="نام کاربری ورود" rules={[{ required: true, min: 3, max: 64, pattern: /^[A-Za-z0-9._@+-]+$/, message: "نام کاربری ۳ تا ۶۴ نویسه معتبر وارد کنید." }]}><Input autoComplete="username" dir="ltr" disabled={!!(target && target !== "new" && target.authUserId)} /></Form.Item>
+      <Form.Item name="email" label="ایمیل تماس و دریافت دعوت‌نامه" rules={[{ required: true, type: "email", message: "ایمیل معتبر وارد کنید." }]}><Input dir="ltr" disabled={!!(target && target !== "new" && target.authUserId)} /></Form.Item>
       <Form.Item name="phone" label="تلفن همراه"><Input dir="ltr" /></Form.Item>
       <Form.Item name="nationalId" label="کد ملی" extra="فعلاً فقط در حافظه محلی مرورگر ذخیره می‌شود؛ تا اتصال مخزن امن، اطلاعات واقعی حساس وارد نکنید." rules={[{ pattern: /^\d{10}$/, message: "کد ملی باید ۱۰ رقم باشد." }]}><Input dir="ltr" maxLength={10} inputMode="numeric" /></Form.Item>
       <Form.Item name="role" label={center ? "نقش اصلی" : "وظیفه (جایگاه)"} rules={[{ required: true }]}>
@@ -246,16 +243,15 @@ export function UsersPage({ portal = "club" }: { portal?: Portal }) {
   useEffect(() => { setUsers(readUsers(portal)); }, [portal]);
   const rows = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
-    return users.filter((u) => !q || [u.code, u.name, u.email, u.phone].some((v) => v?.toLocaleLowerCase().includes(q)));
+    return users.filter((u) => !q || [u.code, u.name, u.email, u.username, u.phone].some((v) => v?.toLocaleLowerCase().includes(q)));
   }, [users, query]);
   const refresh = () => { setLoading(true); setUsers(readUsers(portal)); setLoading(false); };
   const resetAll = async () => {
     try {
       const response = await api("/v1/users/password/reset-all", { method: "POST" });
       if (!response.ok) throw new Error("بازنشانی رمز کاربران این محیط انجام نشد.");
-      const result = await response.json() as { reset_count: number; recovery_grants?: Array<{username:string;recovery_token:string}> };
-      const grants = (result.recovery_grants ?? []).map(item => `${item.username}: ${item.recovery_token}`).join("\n");
-      Modal.info({ title: "کدهای بازیابی یک‌بارمصرف", width: 680, content: <><Alert type="warning" message="این کدها فقط یک‌بار نمایش داده می‌شوند. هر کد را از کانال امن و جداگانه به کاربر مربوط تحویل دهید؛ اعتبار ۲۰ دقیقه است." /><Input.TextArea readOnly rows={Math.min(12, Math.max(4, result.reset_count))} value={grants} style={{marginTop:12}} /></> });
+      const result = await response.json() as { reset_count: number; recovery_emails_queued: number };
+      Modal.success({ title: "درخواست‌های بازیابی ثبت شد", content: "برای " + result.recovery_emails_queued + " کاربر، پیوند امن بازیابی به ایمیل ثبت‌شده در صف ارسال قرار گرفت. توکن خام در API یا رابط کاربری افشا نمی‌شود." });
       navigate("/");
     } catch (error) { toast.error(error instanceof Error ? error.message : "عملیات ناموفق بود."); }
   };
@@ -264,7 +260,7 @@ export function UsersPage({ portal = "club" }: { portal?: Portal }) {
     <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }} wrap>
       <Title level={3} style={{ margin: 0 }}>کاربران</Title>
       <Space wrap>
-        <Input.Search placeholder="جستجوی نام، ایمیل یا کد" allowClear onSearch={setQuery} style={{ width: 260 }} />
+        <Input.Search placeholder="جستجوی نام، نام کاربری، ایمیل یا کد" allowClear onSearch={setQuery} style={{ width: 260 }} />
         <Popconfirm title="رمز همه حساب‌های این محیط بازنشانی شود؟" description="نشست‌های فعال بسته می‌شوند و همه کاربران باید در ورود بعدی رمز را تغییر دهند." okText="تأیید بازنشانی" cancelText="انصراف" onConfirm={() => void resetAll()}>
           <Button danger>بازنشانی رمز همه کاربران</Button>
         </Popconfirm>
@@ -292,7 +288,6 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
   const navigate = useNavigate();
   const [tick, setTick] = useState(0);
   const [editing, setEditing] = useState<UserRecord | null>(null);
-  const [issued, setIssued] = useState<string | null>(null);
   const [apiMessage, holder] = message.useMessage();
   const person = useMemo(() => readUsers(portal).find((u) => u.id === id) ?? null, [portal, id, tick]);
   const center = portal === "center";
@@ -329,7 +324,7 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
       if (!authUserId) {
         const response = await api("/v1/users", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: person.email, role: person.role }),
+          body: JSON.stringify({ username: person.username || person.email, email: person.email, role: person.role }),
         });
         if (!response.ok) throw new Error("ایجاد حساب ورود ناموفق بود؛ ممکن است این نام کاربری قبلاً ثبت شده باشد.");
         const account = await response.json() as { id: number };
@@ -337,9 +332,9 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
       }
       const response = await api("/v1/users/" + authUserId + "/password/reset", { method: "POST" });
       if (!response.ok) throw new Error("صدور کد بازیابی ناموفق بود.");
-      const grant = await response.json() as { recovery_token: string };
+      const grant = await response.json() as { recovery_email_queued: boolean };
       update((u) => ({ ...u, authUserId, credentialStatus: "temporary" }));
-      setIssued(grant.recovery_token);
+      apiMessage.success("پیوند بازیابی به ایمیل ثبت‌شده کاربر ارسال شد.");
     } catch (error) {
       apiMessage.error(error instanceof Error ? error.message : "عملیات حساب ورود انجام نشد.");
     }
@@ -369,7 +364,8 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
             <Descriptions.Item label="نام و نام خانوادگی">{person.name}</Descriptions.Item>
             <Descriptions.Item label="نقش اصلی">{roleLabel(portal, person.role)}</Descriptions.Item>
             <Descriptions.Item label="وضعیت حساب"><Tag color={person.active ? "success" : "default"}>{person.active ? "فعال" : "غیرفعال"}</Tag></Descriptions.Item>
-            <Descriptions.Item label="ایمیل (نام کاربری)"><span dir="ltr">{person.email}</span></Descriptions.Item>
+            <Descriptions.Item label="نام کاربری ورود"><span dir="ltr">{person.username || "ثبت نشده"}</span></Descriptions.Item>
+            <Descriptions.Item label="ایمیل تماس"><span dir="ltr">{person.email}</span></Descriptions.Item>
             <Descriptions.Item label="تلفن"><span dir="ltr">{person.phone || "—"}</span></Descriptions.Item>
             <Descriptions.Item label="کد ملی"><span dir="ltr">{person.nationalId || "ثبت نشده"}</span></Descriptions.Item>
             {center ? <>
@@ -428,10 +424,6 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
       ]} />
     </Card>
     <UserFormModal portal={portal} target={editing} onClose={() => setEditing(null)} onSaved={() => setTick((v) => v + 1)} />
-    <Modal open={!!issued} title={`کد بازیابی یک‌بارمصرف «${person.name}»`} footer={<Button onClick={() => setIssued(null)}>بستن</Button>} onCancel={() => setIssued(null)}>
-      <Alert type="warning" showIcon message="این کد فقط یک‌بار و تا ۲۰ دقیقه معتبر است. آن را فقط پس از احراز هویت کاربر و از یک کانال امن و جداگانه تحویل دهید." />
-      <Input.TextArea readOnly autoSize value={issued ?? ""} dir="ltr" />
-      <Button icon={<CopyOutlined />} block onClick={() => { if (issued) void navigator.clipboard?.writeText(issued).then(() => apiMessage.success("کد بازیابی کپی شد.")); }}>کپی کد بازیابی</Button>
-    </Modal>
+
   </div>;
 }
