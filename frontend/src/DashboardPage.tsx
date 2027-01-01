@@ -29,14 +29,14 @@ export function DashboardPage() {
   const standardCount = standards.result.data?.length ?? 0;
   const readyCount = standards.result.data?.filter((s) => s.path_available).length ?? 0;
 
-  return <PageContainer title="داشبورد مدیریت انرژی" subTitle="نمای کلی پرونده‌های پیاده‌سازی استانداردهای ISO 50000">
+  return <PageContainer className={`nemo-dashboard nemo-dashboard--${dashboardStyle}`} title="داشبورد مدیریت انرژی" subTitle="نمای کلی پرونده‌های پیاده‌سازی استانداردهای ISO 50000">
     <Alert showIcon type="info" message="نمای مدیریتی نمو"
       description="این داشبورد وضعیت پرونده‌ها و بسته‌های اجرایی را از داده‌های سامانه نمایش می‌دهد. شاخص‌های انرژی و صرفه‌جویی فقط پس از اتصال داده‌های معتبر و روش اندازه‌گیری گزارش خواهند شد." />
     <Row gutter={dashboardStyle === "compact" ? [8, 8] : dashboardStyle === "analytics" ? [24, 24] : [16, 16]} style={{ marginTop: 16 }}>
-      <Col xs={12} md={6}><ProCard bordered><Statistic title="کل پرونده‌ها" value={rows.length} /></ProCard></Col>
-      <Col xs={12} md={6}><ProCard bordered><Statistic title="در حال اجرا" value={active.length} /></ProCard></Col>
-      <Col xs={12} md={6}><ProCard bordered><Statistic title="تکمیل‌شده" value={complete} /></ProCard></Col>
-      <Col xs={12} md={6}><ProCard bordered><Statistic title="دارای تأخیر" value={due.length} valueStyle={{ color: due.length ? "#cf1322" : undefined }} /></ProCard></Col>
+      <Col xs={12} md={dashboardStyle === "analytics" ? 12 : 6}><ProCard bordered><Statistic title="کل پرونده‌ها" value={rows.length} /></ProCard></Col>
+      <Col xs={12} md={dashboardStyle === "analytics" ? 12 : 6}><ProCard bordered><Statistic title="در حال اجرا" value={active.length} /></ProCard></Col>
+      <Col xs={12} md={dashboardStyle === "analytics" ? 12 : 6}><ProCard bordered><Statistic title="تکمیل‌شده" value={complete} /></ProCard></Col>
+      <Col xs={12} md={dashboardStyle === "analytics" ? 12 : 6}><ProCard bordered><Statistic title="دارای تأخیر" value={due.length} valueStyle={{ color: due.length ? "#cf1322" : undefined }} /></ProCard></Col>
     </Row>
     <Row gutter={dashboardStyle === "compact" ? [8, 8] : dashboardStyle === "analytics" ? [24, 24] : [16, 16]} style={{ marginTop: 4 }}>
       <Col xs={24} md={12}><ProCard bordered title="خانواده استانداردها">

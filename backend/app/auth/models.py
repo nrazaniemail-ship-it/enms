@@ -1,7 +1,7 @@
 """Native identity tables. All timestamps are naive UTC. Raw passwords/tokens are never stored."""
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -14,40 +14,75 @@ def utcnow() -> datetime:
 
 class User(Base):
     __tablename__ = "app_user"
+    __table_args__ = (Index("ix_app_user_recovery_token", "recovery_token_hash"),)
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(64), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     failed_count: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
+    mfa_secret_encrypted: Mapped[str | None] = mapped_column(String(512))
+    mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    mfa_last_counter: Mapped[int | None] = mapped_column(BigInteger)
+    mfa_pending_expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    recovery_code_hashes: Mapped[list] = mapped_column(JSON, default=list)
+    recovery_token_hash: Mapped[str | None] = mapped_column(String(64))
+    recovery_token_expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    recovery_token_portal: Mapped[str | None] = mapped_column(String(16))
+    recovery_token_tenant_id: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class Membership(Base):
     __tablename__ = "membership"
-    __table_args__ = (UniqueConstraint("user_id", "tenant_id"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "tenant_id"),
+        Index("ix_membership_portal_tenant", "portal", "tenant_id"),
+    )
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), index=True)
     tenant_id: Mapped[int] = mapped_column(BigInteger)
     role: Mapped[str] = mapped_column(String(32))
+    portal: Mapped[str] = mapped_column(String(16), default="club")
 
 
 class AuthSession(Base):
     __tablename__ = "auth_session"
+    __table_args__ = (
+        Index("ix_auth_session_portal", "portal"),
+        Index("ix_auth_session_expiry_revoked", "expires_at", "revoked_at"),
+        Index("ix_auth_session_user_portal_active", "user_id", "portal", "revoked_at"),
+    )
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), index=True)
     tenant_id: Mapped[int] = mapped_column(BigInteger)
+    portal: Mapped[str] = mapped_column(String(16), default="club")
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     csrf_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_ip: Mapped[str | None] = mapped_column(String(64))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class SecurityEvent(Base):
     __tablename__ = "security_event"
+    # INSERT RETURNING would also require SELECT visibility under PostgreSQL RLS.
+    # Pre-authentication rows are intentionally not globally selectable; fetch
+    # generated IDs with a follow-up query only when a tenant policy permits it.
+    __table_args__ = (
+        Index("ix_security_event_kind_at", "kind", "at"),
+        Index("ix_security_event_portal_tenant_at", "portal", "tenant_id", "at"),
+        Index("ix_security_event_user_at", "user_id", "at"),
+        Index("ix_security_event_ip_kind_at", "ip", "kind", "at"),
+        {"implicit_returning": False},
+    )
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     kind: Mapped[str] = mapped_column(String(32))
     user_id: Mapped[int | None] = mapped_column(BigInteger)
-    actor_id: Mapped[int | None] = mapped_column(BigInteger)  # who performed an admin action
+    actor_id: Mapped[int | None] = mapped_column(BigInteger)
     ip: Mapped[str | None] = mapped_column(String(64), index=True)
+    portal: Mapped[str | None] = mapped_column(String(16))
+    tenant_id: Mapped[int | None] = mapped_column(BigInteger)
     at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
