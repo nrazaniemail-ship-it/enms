@@ -11,6 +11,8 @@ def upgrade():
     op.add_column("auth_session", sa.Column("portal", sa.String(16), nullable=False, server_default="club"))
     op.create_index("ix_membership_portal_tenant", "membership", ["portal", "tenant_id"])
     op.create_index("ix_auth_session_portal", "auth_session", ["portal"])
+    # Existing sessions predate the derived CSRF token format and must re-authenticate.
+    op.execute("UPDATE auth_session SET revoked_at = CURRENT_TIMESTAMP WHERE revoked_at IS NULL")
 
 
 def downgrade():
