@@ -39,6 +39,7 @@ export function importLocalBackup(portal:string,payload:unknown){const p=payload
 export async function localFirstFetch(path:string,init:RequestInit={}):Promise<Response>{
  const method=(init.method??"GET").toUpperCase(),body=parse(init.body),s=load(),parts=path.split("?")[0].split("/").filter(Boolean);
  if(path==="/v1/standards"&&method==="GET")return json(catalog);
+ if(path==="/v1/policy"&&method==="GET")return json({segregation_of_duties:false});
  if(parts[1]==="standards"&&parts[2]){const st=catalog.find(x=>x.slug===parts[2]);return st?json({...st,path:null}):json({detail:"not found"},404);}
  if(parts[1]==="enpi"&&parts[2]==="boundaries"&&method==="GET")return json(s.boundaries);
  if(parts[1]==="projects"){
