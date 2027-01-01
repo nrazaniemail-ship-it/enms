@@ -6,7 +6,7 @@ The authentication API deliberately does not return activation, recovery, or ema
 
 Configure these values in the Backend Secret Manager / runtime environment. Never commit them, place them in Vite variables, or send them in chat.
 
-- `EMP_AUTH_THROTTLE_KEY`: independent high-entropy HMAC key used to derive distributed login buckets from normalized username + source IP.
+- `EMP_AUTH_THROTTLE_KEY`: independent high-entropy HMAC key used to derive distributed login buckets from normalized username + source IP. Generate with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 - `EMP_OUTBOX_ENCRYPTION_KEY`: Fernet key used to encrypt outbox payloads at rest. Generate with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
 - `EMP_PUBLIC_APP_URL`: public HTTPS origin plus deployment base path, for example `https://example.org/nemo`. HTTP and localhost are rejected for emailed bearer links.
 - `EMP_SMTP_HOST`, `EMP_SMTP_PORT` (default 587), `EMP_SMTP_USERNAME`, `EMP_SMTP_PASSWORD`, `EMP_SMTP_FROM`. STARTTLS is enabled by default; authenticated SMTP without STARTTLS is rejected.
