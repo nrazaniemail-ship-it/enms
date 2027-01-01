@@ -29,6 +29,8 @@ class Settings(BaseSettings):
             if (parsed.scheme not in {"http", "https"} or not parsed.netloc
                     or parsed.path or parsed.query or parsed.fragment or parsed.username or parsed.password):
                 raise ValueError(f"invalid CORS origin: {origin}")
+        if self.smtp_username and not self.smtp_starttls:
+            raise ValueError("SMTP authentication requires STARTTLS")
         return self
 
     session_hours: int = 8
@@ -43,7 +45,7 @@ class Settings(BaseSettings):
     mfa_encryption_key: str | None = None
     outbox_encryption_key: str | None = None
     auth_throttle_key: str | None = None
-    public_app_url: str = "http://localhost:5173"
+    public_app_url: str = ""
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_username: str | None = None
