@@ -405,7 +405,11 @@ def request_recovery(body: RecoveryRequest, request: Request, db: Session = Depe
     if not email_outbox_ready() or not cfg.public_app_url.startswith("https://"):
         return generic
     identifier = body.identifier.strip().lower()
-    user = db.scalar(select(User).where((User.username == identifier) | (User.email == identifier)).with_for_update())
+    matches = db.scalars(select(User).where(
+        (User.username == identifier) | (User.email == identifier)
+    ).with_for_update().limit(2)).all()
+    # A username may resemble an email. Never guess if the identifier matches two accounts.
+    user = matches[0] if len(matches) == 1 else None
     if user and user.is_active and user.email:
         membership = db.scalar(select(Membership).where(Membership.user_id == user.id).order_by(Membership.id))
         if membership:
