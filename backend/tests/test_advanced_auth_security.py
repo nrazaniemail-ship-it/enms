@@ -103,6 +103,8 @@ def test_admin_recovery_grant_is_single_use_and_revokes_sessions(secured_auth):
 
 def test_security_events_are_portal_admin_scoped(secured_auth):
     c, db, _, admin, target = secured_auth
+    from app.db import bind_tenant
+    bind_tenant(db, 811)
     db.add(SecurityEvent(kind="test_security_event", user_id=target.id, ip="127.0.0.1", portal="club", tenant_id=811))
     db.commit()
     assert c.post("/v1/auth/login", json={"username": admin.username, "password": PW, "portal": "club"}).status_code == 200
