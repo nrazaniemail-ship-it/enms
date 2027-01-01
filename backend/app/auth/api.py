@@ -395,7 +395,11 @@ def confirm_email_change(body: EmailChangeConfirm, request: Request, db: Session
 
 @router.post("/recovery/request")
 def request_recovery(body: RecoveryRequest, request: Request, db: Session = Depends(get_session)):
-    # Identical response for unknown identifiers and successful requests.
+    # Identical response for unknown identifiers, successful requests and delivery misconfiguration.
+    cfg = get_settings()
+    generic = {"message": "If the account is eligible, recovery instructions will be sent to its registered email."}
+    if not cfg.outbox_encryption_key or not cfg.public_app_url.startswith("https://"):
+        return generic
     identifier = body.identifier.strip().lower()
     user = db.scalar(select(User).where((User.username == identifier) | (User.email == identifier)).with_for_update())
     if user and user.is_active and user.email:
@@ -409,7 +413,7 @@ def request_recovery(body: RecoveryRequest, request: Request, db: Session = Depe
             _event(db, request, "password_recovery_requested", user.id,
                    portal=membership.portal, tenant_id=membership.tenant_id)
     db.commit()
-    return {"message": "If the account is eligible, recovery instructions will be sent to its registered email."}
+    return generic
 
 
 @router.post("/recovery/redeem", status_code=204)
