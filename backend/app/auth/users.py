@@ -74,7 +74,7 @@ def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin
 @router.patch("/{user_id}")
 def update_user(user_id: int, body: Patch, request: Request, ctx: Ctx = Depends(portal_admin),
                 db: Session = Depends(get_session)):
-    _check_role(body.role)
+    _check_role(body.role, ctx.session.portal)
     u, m = _member(db, ctx, user_id)
     if u.id == ctx.user.id and (body.is_active is False or (body.role and body.role != "admin")):
         raise HTTPException(409, "you cannot lock yourself out")
