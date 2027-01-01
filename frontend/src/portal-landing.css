@@ -1,0 +1,60 @@
+.nemo-portal-landing {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 40px 24px;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 78% 16%, rgba(20, 166, 205, .26), transparent 34%),
+    radial-gradient(ellipse at 12% 82%, rgba(225, 166, 49, .16), transparent 38%),
+    linear-gradient(135deg, #061b35 0%, #0b3558 48%, #071a31 100%);
+}
+.nemo-portal-landing::before,
+.nemo-portal-landing::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.nemo-portal-landing::before {
+  inset: 0;
+  opacity: .28;
+  background-image:
+    linear-gradient(115deg, transparent 48%, rgba(81, 205, 238, .7) 49%, transparent 49.2%),
+    linear-gradient(25deg, transparent 53%, rgba(232, 181, 75, .7) 53.2%, transparent 53.5%),
+    radial-gradient(circle at 18% 30%, #62d8ff 0 2px, transparent 3px),
+    radial-gradient(circle at 76% 24%, #62d8ff 0 2px, transparent 3px),
+    radial-gradient(circle at 62% 74%, #e8b54b 0 2px, transparent 3px);
+  background-size: 520px 420px, 620px 500px, 230px 190px, 310px 260px, 370px 280px;
+}
+.nemo-portal-landing::after {
+  width: 760px;
+  height: 760px;
+  top: -420px;
+  right: -180px;
+  border: 1px solid rgba(112, 218, 244, .22);
+  border-radius: 50%;
+  box-shadow: 0 0 0 65px rgba(112, 218, 244, .035), 0 0 0 130px rgba(112, 218, 244, .025);
+}
+.nemo-portal-landing__overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(3, 14, 31, .32), rgba(3, 14, 31, .68));
+}
+.nemo-portal-landing__content {
+  position: relative;
+  width: min(820px, 100%);
+  text-align: center;
+}
+.nemo-portal-landing__logo { width: 76px; height: 76px; object-fit: contain; }
+.nemo-portal-landing__eyebrow { margin: 12px 0 4px; letter-spacing: .22em; font-size: 11px; color: #7ddcf1; }
+.nemo-portal-landing__content h1 { margin: 0 0 8px; color: #fff; font-size: clamp(28px, 4vw, 42px); }
+.nemo-portal-landing__intro { margin: 0 auto 32px; max-width: 620px; color: rgba(255,255,255,.76); }
+.nemo-portal-card { width: 320px; text-align: right; border: 1px solid rgba(255,255,255,.16); background: rgba(7, 29, 52, .76); backdrop-filter: blur(14px); }
+.nemo-portal-card h2 { color: #fff; }
+.nemo-portal-card p { min-height: 52px; color: rgba(255,255,255,.74); }
+.nemo-portal-card--center { border-top: 3px solid #42b6d5; }
+.nemo-portal-card--club { border-top: 3px solid #e3ad42; }
