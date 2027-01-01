@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from app.auth import core
 from app.auth.advanced_security import totp
-from app.auth.models import AuthSession, Membership, SecurityEvent, User, utcnow
+from app.auth.models import AuthOutbox, AuthSession, Membership, SecurityEvent, User, utcnow
 from app.config import get_settings
 from app.db import get_session
 from app.main import app
@@ -24,7 +24,7 @@ def secured_auth(client):
     settings.mfa_encryption_key = Fernet.generate_key().decode()
     user = User(username="mfa-user", password_hash=core.hasher.hash(PW))
     admin = User(username="portal-admin", password_hash=core.hasher.hash(PW))
-    target = User(username="recovery-user", password_hash=core.hasher.hash(PW))
+    target = User(username="recovery-user", email="recovery-user@example.test", password_hash=core.hasher.hash(PW))
     db.add_all([user, admin, target])
     db.flush()
     db.add_all([
@@ -92,7 +92,13 @@ def test_admin_recovery_grant_is_single_use_and_revokes_sessions(secured_auth):
     csrf = {"X-CSRF-Token": c.cookies["nemo_csrf"]}
     issued = c.post(f"/v1/auth/recovery/admin-issue/{target.id}", headers={**csrf, "X-Tenant-ID": "811"})
     assert issued.status_code == 200, issued.text
-    token = issued.json()["recovery_token"]
+    assert issued.json()["email_queued"] is True
+    assert "recovery_token" not in issued.json()
+    from app.auth.outbox import decrypt_outbox_payload
+    from urllib.parse import parse_qs, urlparse
+    row = db.scalar(select(AuthOutbox).where(AuthOutbox.recipient == "recovery-user@example.test"))
+    link = decrypt_outbox_payload(row)["text"].splitlines()[2]
+    token = parse_qs(urlparse(link).fragment)["token"][0]
     redeemed = c.post("/v1/auth/recovery/redeem", json={"token": token, "new_password": "new-secure-password-2027"})
     assert redeemed.status_code == 204
     assert c.post("/v1/auth/recovery/redeem", json={"token": token, "new_password": "another-secure-password"}).status_code == 400
