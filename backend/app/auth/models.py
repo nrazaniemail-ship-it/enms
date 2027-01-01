@@ -1,7 +1,7 @@
 """Native identity tables. All timestamps are naive UTC. Raw passwords/tokens are never stored."""
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -21,6 +21,11 @@ class User(Base):
     failed_count: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
+    mfa_secret_encrypted: Mapped[str | None] = mapped_column(String(512))
+    mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    recovery_code_hashes: Mapped[list] = mapped_column(JSON, default=list)
+    recovery_token_hash: Mapped[str | None] = mapped_column(String(64))
+    recovery_token_expires_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class Membership(Base):
@@ -38,7 +43,11 @@ class Membership(Base):
 
 class AuthSession(Base):
     __tablename__ = "auth_session"
-    __table_args__ = (Index("ix_auth_session_portal", "portal"),)
+    __table_args__ = (
+        Index("ix_auth_session_portal", "portal"),
+        Index("ix_auth_session_expiry_revoked", "expires_at", "revoked_at"),
+        Index("ix_auth_session_user_portal_active", "user_id", "portal", "revoked_at"),
+    )
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), index=True)
     tenant_id: Mapped[int] = mapped_column(BigInteger)
@@ -47,14 +56,21 @@ class AuthSession(Base):
     csrf_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_ip: Mapped[str | None] = mapped_column(String(64))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class SecurityEvent(Base):
     __tablename__ = "security_event"
+    __table_args__ = (
+        Index("ix_security_event_kind_at", "kind", "at"),
+        Index("ix_security_event_user_at", "user_id", "at"),
+        Index("ix_security_event_ip_kind_at", "ip", "kind", "at"),
+    )
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     kind: Mapped[str] = mapped_column(String(32))
     user_id: Mapped[int | None] = mapped_column(BigInteger)
-    actor_id: Mapped[int | None] = mapped_column(BigInteger)  # who performed an admin action
+    actor_id: Mapped[int | None] = mapped_column(BigInteger)
     ip: Mapped[str | None] = mapped_column(String(64), index=True)
     at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
