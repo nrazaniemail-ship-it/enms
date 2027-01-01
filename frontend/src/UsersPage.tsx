@@ -381,12 +381,12 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
               <Descriptions.Item label="رتبه تعالی">{(person.declarationExperience ?? 0) * 2 * (person.assessmentExperience ?? 0)}</Descriptions.Item>
               <Descriptions.Item label="وظایف محول‌شده">0</Descriptions.Item>
             </>}
-            <Descriptions.Item label="وضعیت اعتبارنامه">{person.credentialStatus === "active" ? "فعال" : person.credentialStatus === "temporary" ? "رمز موقت صادر شده" : "بدون حساب ورود"}</Descriptions.Item>
+            <Descriptions.Item label="وضعیت اعتبارنامه">{person.credentialStatus === "active" ? "فعال" : person.credentialStatus === "temporary" ? "پیوند فعال‌سازی/بازیابی ارسال شده" : "بدون حساب ورود"}</Descriptions.Item>
           </Descriptions>
           <Space wrap style={{ marginTop: 16 }}>
             <Button icon={<EditOutlined />} onClick={() => setEditing(person)}>ویرایش</Button>
-            <Popconfirm title="رمز موقت جدید ایجاد شود؟" description="پس از ورود، تغییر رمز برای کاربر اجباری خواهد بود." okText="ایجاد رمز" cancelText="انصراف" onConfirm={() => void issue()}>
-              <Button icon={<KeyOutlined />}>ایجاد رمز موقت</Button>
+            <Popconfirm title="رمز موقت جدید ایجاد شود؟" description="پیوند یک‌بارمصرف به ایمیل ثبت‌شده کاربر ارسال می‌شود؛ کاربر رمز جدید را خودش تعیین می‌کند." okText="ایجاد رمز" cancelText="انصراف" onConfirm={() => void issue()}>
+              <Button icon={<KeyOutlined />}>ارسال پیوند بازیابی</Button>
             </Popconfirm>
             <Popconfirm title={`«${person.name}» حذف شود؟`} okText="حذف" cancelText="انصراف" onConfirm={() => void remove()}>
               <Button danger icon={<DeleteOutlined />}>حذف</Button>
