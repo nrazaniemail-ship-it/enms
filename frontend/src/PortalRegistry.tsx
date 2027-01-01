@@ -4,7 +4,8 @@ import {
   DashboardOutlined, DatabaseOutlined, FileTextOutlined, FundOutlined, ProjectOutlined,
   SafetyCertificateOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined,
 } from "@ant-design/icons";
-import { Navigate, Result } from "antd";
+import { Result } from "antd";
+import { Navigate } from "react-router";
 import { IndicatorsPage } from "./IndicatorsPage";
 import { RegistersPage } from "./RegistersPage";
 import { ValuePage } from "./ValuePage";
