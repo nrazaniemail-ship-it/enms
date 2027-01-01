@@ -33,6 +33,7 @@ class Settings(BaseSettings):
 
     session_hours: int = 8
     session_idle_minutes: int = 30
+    password_change_session_minutes: int = 10
     max_failures: int = 5
     lock_minutes: int = 15
     ip_max_failures: int = 30
