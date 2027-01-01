@@ -117,12 +117,12 @@ test("email change link verifies ownership without asking for a password", async
 test("user provisioning keeps username distinct from contact email and never shows raw activation tokens", async ({ page }) => {
   const { mockPortalSession } = await import("./auth-helpers");
   await mockPortalSession(page);
-  let requestBody: { username: string; email: string; role: string } | null = null;
+  let requestBody: { username: string; display_name: string; email: string; role: string } | null = null;
   await page.route("**/v1/users", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
-    requestBody = route.request().postDataJSON() as { username: string; email: string; role: string };
+    requestBody = route.request().postDataJSON() as { username: string; display_name: string; email: string; role: string };
     return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({
-      id: 42, username: requestBody.username, email: requestBody.email, role: requestBody.role,
+      id: 42, username: requestBody.username, display_name: requestBody.display_name, email: requestBody.email, role: requestBody.role,
       portal: "club", is_active: true, must_change_password: true,
       activation_email_queued: true, expires_in_seconds: 1200,
     }) });
@@ -135,7 +135,7 @@ test("user provisioning keeps username distinct from contact email and never sho
   await page.getByLabel("سازمان مربوطه").fill("کارخانه آزمایشی");
   await page.getByRole("button", { name: "ذخیره" }).click();
   await expect(page.getByText("حساب ایجاد شد")).toBeVisible();
-  expect(requestBody).toEqual({ username: "steel.operator", email: "operator@example.test", role: "declaration_editor" });
+  expect(requestBody).toEqual({ username: "steel.operator", display_name: "کاربر آزمایشی", email: "operator@example.test", role: "declaration_editor" });
   await expect(page.getByText(/توکن فعال‌سازی در رابط کاربری یا پاسخ API نمایش داده نمی‌شود/)).toBeVisible();
   await expect(page.getByText("کپی کد فعال‌سازی")).toHaveCount(0);
 });
