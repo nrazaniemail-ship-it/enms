@@ -30,10 +30,10 @@ def enqueue_auth_email(db: Session, recipient: str, token: str, purpose: str,
     subject = ("Nemo — activate your account" if purpose == "activation"
                else "Nemo — verify your new email" if purpose == "email_change"
                else "Nemo — password recovery")
-    payload = {"subject": subject, "text": (
-        "Use this one-time link to set your Nemo password. It expires in 20 minutes.\n\n"
-        f"{link}\n\nIf you did not request this, ignore this message."
-    )}
+    instruction = ("Use this one-time link to verify your new email address. It expires in 20 minutes."
+                    if purpose == "email_change" else
+                    "Use this one-time link to set your Nemo password. It expires in 20 minutes.")
+    payload = {"subject": subject, "text": f"{instruction}\\n\\n{link}\\n\\nIf you did not request this, ignore this message."}
     encrypted = _fernet().encrypt(json.dumps(payload, separators=(",", ":")).encode()).decode()
     db.add(AuthOutbox(kind=f"auth_{purpose}", recipient=recipient,
                       payload_encrypted=encrypted, status="pending",
