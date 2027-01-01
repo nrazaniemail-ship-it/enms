@@ -178,7 +178,7 @@ def test_new_portal_user_gets_single_use_activation_grant(auth):
     db.commit()
 
     assert auth.post("/v1/auth/login", json={"username": "center-admin", "password": PW, "portal": "center"}).status_code == 200
-    created = auth.post("/v1/users", json={"username": "new-assessor", "email": "new-assessor@example.test", "role": "assessor"}, headers=csrf(auth))
+    created = auth.post("/v1/users", json={"username": "new-assessor", "display_name": "New Assessor", "email": "new-assessor@example.test", "role": "assessor"}, headers=csrf(auth))
     assert created.status_code == 201
     assert created.json()["portal"] == "center"
     assert created.json()["must_change_password"] is True
