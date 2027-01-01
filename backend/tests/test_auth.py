@@ -195,7 +195,7 @@ def test_new_portal_user_gets_single_use_email_activation(auth):
     assert auth.post("/v1/auth/recovery/redeem", json={"token": activation, "new_password": "new-assessor-strong-password"}).status_code == 204
 
     auth.cookies.clear()
-    assert auth.post("/v1/auth/login", json={"username": "New Assessor", "password": "new-assessor-strong-password", "portal": "center"}).status_code == 401
+    assert auth.post("/v1/auth/login", json={"username": "New Assessor", "password": "new-assessor-strong-password", "portal": "center"}).status_code == 422
     auth.cookies.clear()
     login_response = auth.post("/v1/auth/login", json={"username": "new-assessor", "password": "new-assessor-strong-password", "portal": "center"})
     assert login_response.status_code == 200
