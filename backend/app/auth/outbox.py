@@ -25,6 +25,8 @@ def _fernet():
 def enqueue_auth_email(db: Session, recipient: str, token: str, purpose: str,
                        tenant_id: int | None = None) -> None:
     cfg = get_settings()
+    if not cfg.public_app_url.startswith("https://"):
+        raise HTTPException(503, "A public HTTPS application URL is required for email links")
     base = cfg.public_app_url.rstrip("/")
     link = f"{base}/reset-password?purpose={quote(purpose)}&token={quote(token)}"
     subject = ("Nemo — activate your account" if purpose == "activation"
