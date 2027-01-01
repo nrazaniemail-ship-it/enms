@@ -75,12 +75,15 @@ def test_portal_wide_reset_revokes_sessions_and_forces_change(auth):
     response = auth.post("/v1/users/password/reset-all", headers=h)
     assert response.status_code == 200
     assert response.json()["reset_count"] == 2
+    grants = response.json()["recovery_grants"]
+    boss_grant = next(item["recovery_token"] for item in grants if item["username"] == "boss")
     auth.cookies.clear()
     assert auth.post("/v1/auth/login", json={"username": "boss", "password": PW, "portal": "club"}).status_code == 401
-    auth.cookies.clear()
-    temp = auth.post("/v1/auth/login", json={"username": "boss", "password": "1567", "portal": "club"})
-    assert temp.status_code == 200
-    assert temp.json()["must_change_password"] is True
+    assert auth.post("/v1/auth/login", json={"username": "boss", "password": "1567", "portal": "club"}).status_code == 401
+    redeemed = auth.post("/v1/auth/recovery/redeem", json={"token": boss_grant, "new_password": "a-new-strong-password-2027"})
+    assert redeemed.status_code == 204
+    assert auth.post("/v1/auth/recovery/redeem", json={"token": boss_grant, "new_password": "another-new-strong-password"}).status_code == 400
+    assert auth.post("/v1/auth/login", json={"username": "boss", "password": "a-new-strong-password-2027", "portal": "club"}).status_code == 200
 
 
 def test_center_head_can_manage_only_center_members(auth):
