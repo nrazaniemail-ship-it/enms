@@ -11,6 +11,14 @@ test("new project selects ISO 50001 and displays the created project", async ({ 
     progress: { done: number; total: number };
   }> = [];
 
+  await page.route("**/v1/auth/me", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ username: "e2e-admin", role: "admin", tenant_id: 1 }),
+    });
+  });
+
   await page.route("**/v1/standards", async (route) => {
     await route.fulfill({
       status: 200,
