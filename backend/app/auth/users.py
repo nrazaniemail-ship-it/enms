@@ -60,7 +60,10 @@ def list_users(ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_sessi
 def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
     _check_role(body.role, ctx.session.portal)
     try:
-        u = User(username=body.username.lower(), password_hash=hasher.hash("1567"), must_change_password=True)
+        activation_token = secrets.token_urlsafe(32)
+        u = User(username=body.username.lower(), password_hash=hasher.hash(secrets.token_urlsafe(48)),
+                 must_change_password=False, recovery_token_hash=sha(activation_token),
+                 recovery_token_expires_at=utcnow() + timedelta(minutes=20))
         db.add(u)
         db.flush()
         m = Membership(user_id=u.id, tenant_id=ctx.session.tenant_id, role=body.role, portal=ctx.session.portal)
@@ -70,7 +73,8 @@ def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, "username unavailable")  # does not reveal which tenant owns it
-    return _out(u, m)
+    return {**_out(u, m), "recovery_token": activation_token,
+            "expires_in_seconds": 1200, "single_use": True}
 
 
 @router.patch("/{user_id}")
