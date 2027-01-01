@@ -3,22 +3,26 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
-from app.auth.core import COOKIE, CSRF_COOKIE, Ctx, current, hasher, sha, verify
+from app.auth.advanced_security import (consume_recovery_code, decrypt_secret, encrypt_secret,
+                                        hash_recovery_codes, new_recovery_codes, new_secret, totp, verify_totp)
+from app.auth.core import COOKIE, CSRF_COOKIE, Ctx, current, hasher, portal_admin, sha, verify
 from app.auth.models import AuthSession, Membership, SecurityEvent, User, utcnow
 from app.config import get_settings
 from app.db import get_session
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
-_DUMMY = hasher.hash("timing-equaliser")  # unknown users cost the same as wrong passwords
+_DUMMY = hasher.hash("timing-equaliser")
 
 
 class Login(BaseModel):
     username: str = Field(max_length=64)
     password: str = Field(max_length=256)
     portal: str = Field(default="club", pattern="^(center|club)$")
+    otp: str | None = Field(default=None, min_length=6, max_length=6)
+    recovery_code: str | None = Field(default=None, max_length=64)
 
 
 class Change(BaseModel):
@@ -26,25 +30,45 @@ class Change(BaseModel):
     new_password: str = Field(min_length=12, max_length=256)
 
 
-def _event(db, request, kind, user_id=None):
-    db.add(SecurityEvent(kind=kind, user_id=user_id, ip=request.client.host if request.client else None))
+class MfaStart(BaseModel):
+    current_password: str = Field(max_length=256)
+
+
+class MfaProof(BaseModel):
+    code: str = Field(min_length=6, max_length=64)
+
+
+class RecoveryRedeem(BaseModel):
+    token: str = Field(min_length=32, max_length=128)
+    new_password: str = Field(min_length=12, max_length=256)
+
+
+def _event(db, request, kind, user_id=None, actor_id=None):
+    db.add(SecurityEvent(kind=kind, user_id=user_id, actor_id=actor_id,
+                         ip=request.client.host if request.client else None))
 
 
 @router.post("/login")
 def login(body: Login, request: Request, response: Response, db: Session = Depends(get_session)):
     cfg = get_settings()
     if not request.headers.get("content-type", "").startswith("application/json"):
-        raise HTTPException(415, "JSON required")  # blocks cross-site form login
+        raise HTTPException(415, "JSON required")
     now = utcnow()
     ip = request.client.host if request.client else None
+    # Serialize PostgreSQL attempts per source IP before evaluating the database-backed window.
+    if ip and db.bind and db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:ip))"), {"ip": ip})
     recent = db.scalar(select(func.count()).select_from(SecurityEvent).where(
         SecurityEvent.kind == "login_failed", SecurityEvent.ip == ip,
         SecurityEvent.at > now - timedelta(minutes=cfg.lock_minutes)))
     if recent >= cfg.ip_max_failures:
+        _event(db, request, "login_throttled")
+        db.commit()
         raise HTTPException(429, "too many attempts")
-    user = db.scalar(select(User).where(User.username == body.username.strip().lower()))
+    user = db.scalar(select(User).where(User.username == body.username.strip().lower()).with_for_update())
     ok = verify(user.password_hash if user else _DUMMY, body.password)
-    member = user and db.scalar(select(Membership).where(Membership.user_id == user.id, Membership.portal == body.portal).order_by(Membership.id))
+    member = user and db.scalar(select(Membership).where(
+        Membership.user_id == user.id, Membership.portal == body.portal).order_by(Membership.id))
     locked = bool(user and user.locked_until and user.locked_until > now)
     if not (ok and user and user.is_active and member) or locked:
         if user and not ok and not locked:
@@ -53,27 +77,42 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
                 user.locked_until, user.failed_count = now + timedelta(minutes=cfg.lock_minutes), 0
         _event(db, request, "login_failed", user.id if user else None)
         db.commit()
-        raise HTTPException(401, "invalid credentials")  # same answer for every cause
+        raise HTTPException(401, "invalid credentials")
+    if user.mfa_enabled:
+        valid = False
+        if body.otp and user.mfa_secret_encrypted:
+            valid = verify_totp(decrypt_secret(user.mfa_secret_encrypted), body.otp)
+        elif body.recovery_code:
+            valid = consume_recovery_code(user, body.recovery_code)
+            if valid:
+                _event(db, request, "mfa_recovery_code_used", user.id)
+        if not valid:
+            _event(db, request, "mfa_challenge_failed", user.id)
+            db.commit()
+            raise HTTPException(401, "invalid credentials")
     user.failed_count, user.locked_until = 0, None
     token = secrets.token_urlsafe(32)
     csrf = sha("nemo-csrf:" + token)
     ttl = cfg.session_hours * 3600
-    db.add(AuthSession(user_id=user.id, tenant_id=member.tenant_id, portal=member.portal, token_hash=sha(token), csrf_hash=sha(csrf),
-                       expires_at=now + timedelta(seconds=ttl)))
+    db.add(AuthSession(user_id=user.id, tenant_id=member.tenant_id, portal=member.portal,
+                       token_hash=sha(token), csrf_hash=sha(csrf), expires_at=now + timedelta(seconds=ttl),
+                       last_seen_at=now, last_ip=ip))
     _event(db, request, "login_ok", user.id)
     db.commit()
     opts = dict(max_age=ttl, secure=cfg.cookie_secure, samesite=cfg.cookie_samesite)
     response.set_cookie(COOKIE, token, httponly=True, **opts)
     response.set_cookie(CSRF_COOKIE, csrf, **opts)
     return {"username": user.username, "role": member.role, "portal": member.portal,
-            "must_change_password": user.must_change_password, "csrf_token": csrf}
+            "must_change_password": user.must_change_password, "mfa_required": user.mfa_enabled,
+            "csrf_token": csrf}
 
 
 @router.get("/me")
 def me(ctx: Ctx = Depends(current)):
     return {"id": ctx.user.id, "username": ctx.user.username, "role": ctx.role,
             "tenant_id": ctx.session.tenant_id, "portal": ctx.session.portal,
-            "must_change_password": ctx.user.must_change_password, "csrf_token": ctx.csrf_token}
+            "must_change_password": ctx.user.must_change_password, "mfa_enabled": ctx.user.mfa_enabled,
+            "csrf_token": ctx.csrf_token}
 
 
 def _revoke(db, user_id, only=None):
@@ -107,4 +146,85 @@ def change(body: Change, request: Request, response: Response, ctx: Ctx = Depend
         raise HTTPException(400, "wrong current password")
     user.password_hash = hasher.hash(body.new_password)
     user.must_change_password = False
-    _end(db, request, response, ctx, "password_changed")  # every session is revoked
+    _end(db, request, response, ctx, "password_changed")
+
+
+@router.post("/mfa/enroll/start")
+def mfa_start(body: MfaStart, request: Request, ctx: Ctx = Depends(current),
+              db: Session = Depends(get_session)):
+    user = db.get(User, ctx.user.id)
+    if not verify(user.password_hash, body.current_password):
+        raise HTTPException(400, "wrong current password")
+    if user.mfa_enabled:
+        raise HTTPException(409, "MFA is already enabled")
+    secret = new_secret()
+    user.mfa_secret_encrypted = encrypt_secret(secret)
+    db.commit()
+    issuer = "Nemo"
+    label = f"{issuer}:{user.username}"
+    uri = f"otpauth://totp/{label}?secret={secret}&issuer={issuer}&algorithm=SHA1&digits=6&period=30"
+    _event(db, request, "mfa_enrollment_started", user.id)
+    db.commit()
+    return {"otpauth_uri": uri, "manual_secret": secret, "expires_in_seconds": 600}
+
+
+@router.post("/mfa/enroll/confirm")
+def mfa_confirm(body: MfaProof, request: Request, ctx: Ctx = Depends(current),
+                db: Session = Depends(get_session)):
+    user = db.get(User, ctx.user.id)
+    if not user.mfa_secret_encrypted or not verify_totp(decrypt_secret(user.mfa_secret_encrypted), body.code):
+        _event(db, request, "mfa_enrollment_failed", user.id)
+        db.commit()
+        raise HTTPException(400, "invalid code")
+    codes = new_recovery_codes()
+    user.mfa_enabled = True
+    user.recovery_code_hashes = hash_recovery_codes(codes)
+    _event(db, request, "mfa_enabled", user.id)
+    db.commit()
+    return {"enabled": True, "recovery_codes": codes}
+
+
+@router.post("/mfa/disable", status_code=204)
+def mfa_disable(body: MfaProof, request: Request, response: Response, ctx: Ctx = Depends(current),
+                db: Session = Depends(get_session)):
+    user = db.get(User, ctx.user.id)
+    if not user.mfa_enabled or not user.mfa_secret_encrypted or not verify_totp(decrypt_secret(user.mfa_secret_encrypted), body.code):
+        raise HTTPException(400, "invalid code")
+    user.mfa_enabled, user.mfa_secret_encrypted, user.recovery_code_hashes = False, None, []
+    _end(db, request, response, ctx, "mfa_disabled")
+
+
+@router.post("/recovery/admin-issue/{user_id}")
+def issue_recovery(user_id: int, request: Request, ctx: Ctx = Depends(portal_admin),
+                   db: Session = Depends(get_session)):
+    member = db.scalar(select(Membership).where(Membership.user_id == user_id,
+        Membership.tenant_id == ctx.session.tenant_id, Membership.portal == ctx.session.portal))
+    user = db.get(User, user_id) if member else None
+    if not user:
+        raise HTTPException(404, "not found")
+    raw = secrets.token_urlsafe(32)
+    user.recovery_token_hash = sha(raw)
+    user.recovery_token_expires_at = utcnow() + timedelta(minutes=20)
+    _revoke(db, user.id)
+    _event(db, request, "admin_recovery_grant_issued", user.id, ctx.user.id)
+    db.commit()
+    return {"recovery_token": raw, "expires_in_seconds": 1200, "single_use": True}
+
+
+@router.post("/recovery/redeem", status_code=204)
+def redeem_recovery(body: RecoveryRedeem, request: Request, response: Response,
+                    db: Session = Depends(get_session)):
+    user = db.scalar(select(User).where(User.recovery_token_hash == sha(body.token)).with_for_update())
+    if not user or not user.recovery_token_expires_at or user.recovery_token_expires_at <= utcnow():
+        _event(db, request, "password_recovery_failed", user.id if user else None)
+        db.commit()
+        raise HTTPException(400, "invalid or expired recovery grant")
+    user.password_hash = hasher.hash(body.new_password)
+    user.must_change_password = False
+    user.recovery_token_hash, user.recovery_token_expires_at = None, None
+    user.failed_count, user.locked_until = 0, None
+    _revoke(db, user.id)
+    _event(db, request, "password_recovered", user.id)
+    db.commit()
+    response.delete_cookie(COOKIE)
+    response.delete_cookie(CSRF_COOKIE)
