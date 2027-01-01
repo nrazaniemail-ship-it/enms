@@ -15,6 +15,7 @@ type UserRecord = {
   name: string;
   email: string;
   phone?: string;
+  nationalId?: string;
   role: string;
   roles: string[];
   directoryType?: string;
@@ -29,7 +30,7 @@ type UserRecord = {
   createdAt: string;
 };
 type UserFormValues = {
-  name: string; email: string; phone?: string; role: string; roles?: string[];
+  name: string; email: string; phone?: string; nationalId?: string; role: string; roles?: string[];
   directoryType?: string; organization?: string; specialties?: string[];
   experienceYears?: number; declarationExperience?: number; assessmentExperience?: number; qualificationStatus?: string; active?: boolean;
 };
@@ -41,6 +42,7 @@ const CENTER_ROLES: Record<string, string> = {
   center_staff: "کارشناس مرکز", excellence_officer: "مسئول تعالی سازمان",
 };
 export const ROLES: Record<string, string> = {
+  club_head: "مسئول باشگاه تعالی", lead_assessor: "سرارزیاب", assessor: "ارزیاب", declaration_editor: "تدوینگر اظهارنامه",
   admin: "مدیر سامانه", energy_manager: "مدیر انرژی", plant_engineer: "مهندس واحد",
   operator: "اپراتور", auditor: "ممیز", executive: "مدیر ارشد (فقط مشاهده)",
 };
@@ -71,12 +73,43 @@ function saveUsers(portal: Portal, users: UserRecord[]) {
 function newId() {
   return globalThis.crypto?.randomUUID?.() ?? `user-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
-function makeCode(portal: Portal, role: string, users: UserRecord[]) {
-  const prefix = portal === "center"
-    ? ({ center_head: "HD", lead_assessor: "LA", assessor: "AS", center_staff: "ST", excellence_officer: "EO" } as Record<string, string>)[role] ?? "ST"
-    : ({ admin: "AD", energy_manager: "EM", plant_engineer: "PE", operator: "OP", auditor: "AU", executive: "EX" } as Record<string, string>)[role] ?? "MB";
-  const seq = String(users.length + 1).padStart(4, "0");
-  return `${portal === "center" ? "C" : "B"}-${prefix}-${seq}`;
+const CENTER_PREFIX: Record<string, string> = {
+  center_head: "HD", lead_assessor: "LA", assessor: "AS",
+  excellence_officer: "EO", center_staff: "ST",
+};
+const CLUB_PREFIX: Record<string, string> = {
+  club_head: "CH", lead_assessor: "LA", assessor: "AS", declaration_editor: "DC",
+  admin: "CH", energy_manager: "DC", plant_engineer: "DC", operator: "DC",
+  auditor: "AS", executive: "CH",
+};
+function rolePrefix(portal: Portal, roles: string[], directoryType?: string) {
+  if (portal === "center") {
+    const ordered = ["center_head", "lead_assessor", "assessor", "excellence_officer", "center_staff"];
+    const chosen = ordered.find((r) => roles.includes(r));
+    return CENTER_PREFIX[chosen ?? directoryType ?? "center_staff"] ?? "DR";
+  }
+  return CLUB_PREFIX[roles[0] ?? ""] ?? "DC";
+}
+function makeCode(portal: Portal, role: string, users: UserRecord[], roles: string[] = [role], directoryType?: string) {
+  const prefix = rolePrefix(portal, roles, directoryType);
+  const used = new Set(users.map((u) => u.code));
+  let max = 0;
+  for (const code of used) {
+    const match = code.match(/^([A-Z]+)-(\\d+)$/);
+    if (match?.[1] === prefix) max = Math.max(max, Number(match[2]));
+  }
+  let number = max + 1;
+  let code = `${prefix}-${String(number).padStart(3, "0")}`;
+  while (used.has(code)) {
+    number += 1;
+    code = `${prefix}-${String(number).padStart(3, "0")}`;
+  }
+  return code;
+}
+function preserveOrReissueCode(user: UserRecord, portal: Portal, role: string, roles: string[], directoryType: string | undefined, all: UserRecord[]) {
+  const prefix = rolePrefix(portal, roles, directoryType);
+  if (user.code.startsWith(`${prefix}-`)) return user.code;
+  return makeCode(portal, role, all.filter((x) => x.id !== user.id), roles, directoryType);
 }
 function roleLabel(portal: Portal, role: string) {
   return (portal === "center" ? CENTER_ROLES : ROLES)[role] ?? role;
@@ -103,8 +136,8 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
       if (target === "new") {
         const role = values.role;
         const record: UserRecord = {
-          id: newId(), code: makeCode(portal, role, users), name: values.name.trim(),
-          email: values.email.trim().toLowerCase(), phone: values.phone?.trim(),
+          id: newId(), code: makeCode(portal, role, users, center ? Array.from(new Set([role, ...(values.roles ?? [])])) : [role], values.directoryType), name: values.name.trim(),
+          email: values.email.trim().toLowerCase(), phone: values.phone?.trim(), nationalId: values.nationalId?.trim(),
           role, roles: center ? Array.from(new Set([role, ...(values.roles ?? [])])) : [role],
           directoryType: values.directoryType, organization: values.organization,
           specialties: values.specialties ?? [], experienceYears: values.experienceYears,
@@ -116,12 +149,13 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
       } else if (target) {
         saveUsers(portal, users.map((u) => u.id === target.id ? {
           ...u, name: values.name.trim(), email: values.email.trim().toLowerCase(),
-          phone: values.phone?.trim(), role: values.role,
+          phone: values.phone?.trim(), nationalId: values.nationalId?.trim(), role: values.role,
           roles: center ? Array.from(new Set([values.role, ...(values.roles ?? [])])) : [values.role],
           directoryType: values.directoryType, organization: values.organization,
           specialties: values.specialties ?? [], experienceYears: values.experienceYears,
           declarationExperience: values.declarationExperience, assessmentExperience: values.assessmentExperience,
           qualificationStatus: values.qualificationStatus, active: values.active ?? true,
+          code: preserveOrReissueCode(u, portal, values.role, center ? Array.from(new Set([values.role, ...(values.roles ?? [])])) : [values.role], values.directoryType, users),
         } : u));
       }
       onClose();
@@ -139,7 +173,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
       if (!open) return;
       form.resetFields();
       if (target && target !== "new") form.setFieldsValue({
-        name: target.name, email: target.email, phone: target.phone, role: target.role,
+        name: target.name, email: target.email, phone: target.phone, nationalId: target.nationalId, role: target.role,
         roles: target.roles, directoryType: target.directoryType, organization: target.organization,
         specialties: target.specialties, experienceYears: target.experienceYears,
         declarationExperience: target.declarationExperience, assessmentExperience: target.assessmentExperience,
@@ -152,6 +186,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
       <Form.Item name="name" label="نام و نام خانوادگی" rules={[{ required: true, message: "نام را وارد کنید." }]}><Input maxLength={120} /></Form.Item>
       <Form.Item name="email" label="ایمیل (نام کاربری ورود)" rules={[{ required: true, type: "email", message: "ایمیل معتبر وارد کنید." }]}><Input dir="ltr" /></Form.Item>
       <Form.Item name="phone" label="تلفن همراه"><Input dir="ltr" /></Form.Item>
+      <Form.Item name="nationalId" label="کد ملی" rules={[{ pattern: /^\\d{10}$/, message: "کد ملی باید ۱۰ رقم باشد." }]}><Input dir="ltr" maxLength={10} inputMode="numeric" /></Form.Item>
       <Form.Item name="role" label={center ? "نقش اصلی" : "نقش سازمانی"} rules={[{ required: true }]}>
         <Select options={roleOptions} />
       </Form.Item>
@@ -258,8 +293,9 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
             <Descriptions.Item label="نام و نام خانوادگی">{person.name}</Descriptions.Item>
             <Descriptions.Item label="نقش اصلی">{roleLabel(portal, person.role)}</Descriptions.Item>
             <Descriptions.Item label="وضعیت حساب"><Tag color={person.active ? "success" : "default"}>{person.active ? "فعال" : "غیرفعال"}</Tag></Descriptions.Item>
-            <Descriptions.Item label="ایمیل"><span dir="ltr">{person.email}</span></Descriptions.Item>
+            <Descriptions.Item label="ایمیل (نام کاربری)"><span dir="ltr">{person.email}</span></Descriptions.Item>
             <Descriptions.Item label="تلفن"><span dir="ltr">{person.phone || "—"}</span></Descriptions.Item>
+            <Descriptions.Item label="کد ملی"><span dir="ltr">{person.nationalId || "ثبت نشده"}</span></Descriptions.Item>
             {center ? <>
               <Descriptions.Item label="نوع پروفایل">{TYPE_LABELS[person.directoryType ?? ""] ?? "—"}</Descriptions.Item>
               <Descriptions.Item label="سازمان مربوطه">{person.organization || "—"}</Descriptions.Item>
@@ -270,6 +306,8 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
               <Descriptions.Item label="سازمان مربوطه">{person.organization || "—"}</Descriptions.Item>
               <Descriptions.Item label="تجربه اظهارنامه">{person.declarationExperience ?? 0}</Descriptions.Item>
               <Descriptions.Item label="تجربه ارزیابی">{person.assessmentExperience ?? 0}</Descriptions.Item>
+              <Descriptions.Item label="رتبه تعالی">{(person.declarationExperience ?? 0) * 2 * (person.assessmentExperience ?? 0)}</Descriptions.Item>
+              <Descriptions.Item label="وظایف محول‌شده">0</Descriptions.Item>
             </>}
             <Descriptions.Item label="وضعیت اعتبارنامه">{person.credentialStatus === "active" ? "فعال" : person.credentialStatus === "temporary" ? "رمز موقت صادر شده" : "بدون حساب ورود"}</Descriptions.Item>
           </Descriptions>
@@ -305,14 +343,14 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
             ]} />}
           {center && <Alert style={{ marginTop: 16 }} type="info" showIcon message="دسترسی‌ها در این نسخه نمایشی ثبت محلی دارند و هنوز جایگزین کنترل دسترسی سمت سرور نیستند." />}
         </> },
-        { key: "tasks", label: "وظایف", children:
-          <Empty description="هنوز وظیفه‌ای به این کاربر تخصیص داده نشده است." /> },
-        { key: "collaboration", label: "سابقه همکاری", children:
-          <Empty description="سوابق همکاری پس از اتصال اعضا به پرونده‌های پروژه نمایش داده می‌شود." /> },
+        { key: "tasks", label: "وظایف (0)", children:
+          <Empty description="این کاربر در حال حاضر در هیچ پروژه‌ای مشغول نیست." /> },
+        { key: "collaboration", label: "سابقه همکاری (0)", children:
+          <Empty description="هنوز پروژه تکمیل‌شده‌ای در سابقه این کاربر نیست." /> },
         ...(center && person.roles.includes("lead_assessor") ? [{ key: "evaluations", label: "ارزیابی‌ها", children:
           <Empty description="ارزیابی‌های این کاربر هنوز ثبت نشده است." /> }] : []),
-        { key: "history", label: "تاریخچه ورود", children:
-          <Alert type="info" showIcon message="ثبت تاریخچه ورود پس از اتصال حساب‌ها به سرویس احراز هویت فعال می‌شود." /> },
+        { key: "history", label: "تاریخچه ورود به برنامه", children:
+          <Empty description="هنوز ورود یا خروجی برای این کاربر ثبت نشده است." /> },
       ]} />
     </Card>
     <UserFormModal portal={portal} target={editing} onClose={() => setEditing(null)} onSaved={() => setTick((v) => v + 1)} />
