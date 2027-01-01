@@ -11,7 +11,7 @@ PW = "correct-horse-battery"
 
 @pytest.fixture()
 def auth(client):  # noqa: F811
-    for dep in (core.tenant, core.reader, core.writer, core.approver, core.admin):
+    for dep in (core.tenant, core.reader, core.writer, core.approver, core.admin, core.portal_admin):
         app.dependency_overrides.pop(dep, None)
     db = next(app.dependency_overrides[get_session]())
     for name, tid, role in [("boss", 1, "admin"), ("sara", 1, "energy_manager"), ("other", 2, "admin")]:
@@ -49,11 +49,12 @@ def test_only_admin_and_only_own_tenant(auth):
 
 def test_create_validates_and_hides_foreign_usernames(auth):
     h = login(auth, "boss")
-    ok = auth.post("/v1/users", json={"username": "Reza", "password": PW, "role": "operator"}, headers=h)
+    ok = auth.post("/v1/users", json={"username": "Reza", "role": "operator"}, headers=h)
     assert ok.status_code == 201 and ok.json()["username"] == "reza"
-    assert auth.post("/v1/users", json={"username": "x1y", "password": "short", "role": "operator"}, headers=h).status_code == 422
-    assert auth.post("/v1/users", json={"username": "newbie", "password": PW, "role": "god"}, headers=h).status_code == 422
-    assert auth.post("/v1/users", json={"username": "other", "password": PW, "role": "operator"}, headers=h).status_code == 409
+    assert ok.json()["must_change_password"] is True
+    assert auth.post("/v1/users", json={"username": "x1y", "role": "operator"}, headers=h).status_code == 201
+    assert auth.post("/v1/users", json={"username": "newbie", "role": "god"}, headers=h).status_code == 422
+    assert auth.post("/v1/users", json={"username": "other", "role": "operator"}, headers=h).status_code == 409
 
 
 def test_deactivation_kills_live_sessions_and_self_lockout_blocked(auth):
