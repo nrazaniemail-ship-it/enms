@@ -137,7 +137,7 @@ def reset_all_passwords(request: Request, ctx: Ctx = Depends(portal_admin), db: 
         db.execute(update(AuthSession).where(
             AuthSession.user_id.in_(user_ids), AuthSession.revoked_at.is_(None)
         ).values(revoked_at=now))
-    _log(db, request, ctx, "portal_password_recovery_grants_issued", ctx.user.id)
+    _log(db, request, ctx, "portal_recovery_grants_issued", ctx.user.id)
     db.commit()
     return {"reset_count": len(rows), "portal": ctx.session.portal,
             "recovery_grants": grants, "expires_in_seconds": 1200, "single_use": True}
