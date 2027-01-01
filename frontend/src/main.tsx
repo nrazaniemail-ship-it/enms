@@ -1,6 +1,6 @@
 import { unstableSetRender, ConfigProvider, Result, Segmented, Button, Space } from "antd";
 import { ProLayout } from "@ant-design/pro-components";
-import { Authenticated, Refine, useGetIdentity, useLogout } from "@refinedev/core";
+import { Refine } from "@refinedev/core";
 import routerProvider from "@refinedev/react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { createRoot, type Root } from "react-dom/client";
@@ -72,11 +72,35 @@ const MENUS = {
   provider: [{ path: "/provider", name: "ارزیابی‌ها" }],
 };
 
+
+function LandingPage() {
+  const navigate = useNavigate();
+  return (
+    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "#f5f7fa" }}>
+      <div style={{ width: "min(760px, 100%)", textAlign: "center" }}>
+        <img src="/nemo-logo.png" alt="نمو" style={{ width: 76, height: 76, objectFit: "contain" }} />
+        <h1 style={{ color: "#243b53", margin: "12px 0 8px" }}>نمو | مدیریت انرژی</h1>
+        <p style={{ color: "#627d98", marginBottom: 32 }}>برای ورود، محیط مورد نظر خود را انتخاب کنید.</p>
+        <Flex gap={20} justify="center" wrap="wrap">
+          <Card style={{ width: 320, textAlign: "right" }}>
+            <h2>مرکز انرژی</h2>
+            <p>ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان تحت ارزیابی</p>
+            <Button type="primary" size="large" block onClick={() => navigate("/center")}>ورود به مرکز انرژی</Button>
+          </Card>
+          <Card style={{ width: 320, textAlign: "right" }}>
+            <h2>باشگاه انرژی</h2>
+            <p>محیط پیاده‌سازی و مدیریت استانداردهای انرژی در سازمان</p>
+            <Button type="primary" size="large" block onClick={() => navigate("/club")}>ورود به باشگاه انرژی</Button>
+          </Card>
+        </Flex>
+      </div>
+    </div>
+  );
+}
+
 function Shell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { data: me } = useGetIdentity<{ username: string; role: string }>();
-  const { mutate: logout } = useLogout();
   const portal = pathname.startsWith("/provider") ? "provider" : "org";
 
   return (
@@ -85,15 +109,14 @@ function Shell() {
       logo={<img src={`${import.meta.env.BASE_URL}nemo-logo.png`} alt="نمو" style={{ width: 42, height: 42, objectFit: "contain" }} />}
       layout="mix"
       location={{ pathname }}
-      route={{ path: "/", routes: [...MENUS[portal], ...(portal === "org" && me?.role === "admin"
+      route={{ path: "/", routes: [...MENUS[portal], ...(portal === "org"
         ? [{ path: "/org/users", name: "کاربران" }, { path: "/org/settings", name: "تنظیمات" }]
         : [])] }}
       menuItemRender={(item, dom) => <Link to={item.path!}>{dom}</Link>}
       actionsRender={() => [
-        <Space key="identity" size={8}><span>{me?.username ?? ""}</span><Button type="text" onClick={() => logout()}>خروج</Button></Space>,
         <Segmented key="portal" value={portal}
-          options={[{ label: "سازمان", value: "org" }, { label: "ارزیاب", value: "provider" }]}
-          onChange={(value) => navigate(value === "org" ? "/org/projects" : "/provider")} />,
+          options={[{ label: "باشگاه انرژی", value: "org" }, { label: "مرکز انرژی", value: "provider" }]}
+          onChange={(value) => navigate(value === "org" ? "/club" : "/center")} />,
       ]}
     >
       <Routes>
@@ -103,16 +126,16 @@ function Shell() {
         <Route path="/org/standards" element={<StandardsPage />} />
         <Route path="/org/bills/new" element={<BillFormPage />} />
         <Route path="/org/bills" element={<BillsPage />} />
-        <Route path="/org/users" element={!me ? null : me.role === "admin" ? <UsersPage /> : <Navigate to="/org/projects" replace />} />
+        <Route path="/org/users" element={<UsersPage />} />
         <Route path="/org/value" element={<ValuePage />} />
         <Route path="/org/monitoring" element={<MonitoringPage />} />
         <Route path="/org/indicators" element={<IndicatorsPage />} />
         <Route path="/org/registers" element={<RegistersPage />} />
         <Route path="/org/baselines" element={<BaselineVersionsPage />} />
         <Route path="/org/baseline" element={<BaselinePage />} />
-        <Route path="/org/settings" element={!me ? null : me.role === "admin" ? <SettingsPage /> : <Navigate to="/org/bills" replace />} />
+        <Route path="/org/settings" element={<SettingsPage />} />
         <Route path="/org/import" element={<ImportPage />} />
-        <Route path="/provider" element={<Result title="درگاه ارزیاب هنوز ساخته نشده" subTitle="پیش‌نیاز: هویت، عضویت و مجوز در backend" />} />
+        <Route path="/provider" element={<Result title="مرکز انرژی" subTitle="محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها" />} />
         <Route path="*" element={<Navigate to="/org/dashboard" replace />} />
       </Routes>
     </ProLayout>
@@ -131,8 +154,11 @@ createRoot(document.getElementById("root")!).render(
         options={{ reactQuery: { clientConfig: queryClient } }}
       >
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="*" element={<Authenticated key="authenticated-app" fallback={<Navigate to="/login" replace />}><Shell /></Authenticated>} />
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/center" element={<Shell />} />
+          <Route path="/club" element={<Shell />} />
+          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Refine>
     </ConfigProvider>
