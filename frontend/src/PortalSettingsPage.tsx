@@ -52,7 +52,7 @@ const roleRows = [
 type RoleRow = typeof roleRows[number];
 
 function AppearanceTab({ portal, value, update }: { portal: Portal; value: Preferences; update: (v: Preferences) => void }) {
-  const set = <K extends keyof Preferences>(k: K, v: Preferences[K]) => update({ ...value, [k]: v });
+  const set = <K extends keyof Preferences,>(k: K, v: Preferences[K]) => update({ ...value, [k]: v });
   return <Space direction="vertical" size={16} style={{ width: "100%" }}>
     <Card title="رنگ و پوسته محیط" size="small">
       <Radio.Group value={value.theme} onChange={(e) => set("theme", e.target.value)}
