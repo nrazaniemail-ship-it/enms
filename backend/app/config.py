@@ -29,10 +29,19 @@ class Settings(BaseSettings):
             if (parsed.scheme not in {"http", "https"} or not parsed.netloc
                     or parsed.path or parsed.query or parsed.fragment or parsed.username or parsed.password):
                 raise ValueError(f"invalid CORS origin: {origin}")
-        if self.smtp_username and not self.smtp_starttls:
-            raise ValueError("SMTP authentication requires STARTTLS")
+        if not self.smtp_starttls:
+            raise ValueError("The SMTP adapter requires STARTTLS")
+        if self.smtp_username and not self.smtp_password:
+            raise ValueError("SMTP_USERNAME requires SMTP_PASSWORD")
         if self.smtp_password and not self.smtp_username:
             raise ValueError("SMTP_PASSWORD requires SMTP_USERNAME")
+        if self.public_app_url:
+            public_url = urlsplit(self.public_app_url)
+            if (public_url.scheme != "https" or not public_url.netloc or public_url.query
+                    or public_url.fragment or public_url.username or public_url.password):
+                raise ValueError("EMP_PUBLIC_APP_URL must be a valid public HTTPS URL without query or fragment")
+        if self.smtp_timeout_seconds < 1 or self.smtp_timeout_seconds > 120:
+            raise ValueError("SMTP timeout must be between 1 and 120 seconds")
         if self.auth_throttle_key and len(self.auth_throttle_key.encode("utf-8")) < 32:
             raise ValueError("EMP_AUTH_THROTTLE_KEY must contain at least 32 bytes")
         if self.password_change_session_minutes < 1 or self.password_change_session_minutes > 30:
