@@ -139,3 +139,37 @@ test("user provisioning keeps username distinct from contact email and never sho
   await expect(page.getByText(/توکن فعال‌سازی در رابط کاربری یا پاسخ API نمایش داده نمی‌شود/)).toBeVisible();
   await expect(page.getByText("کپی کد فعال‌سازی")).toHaveCount(0);
 });
+
+test("password recovery request accepts username or registered email without account enumeration", async ({ page }) => {
+  await page.route("**/v1/auth/me", (route) => route.fulfill({ status: 401 }));
+  let identifier = "";
+  await page.route("**/v1/auth/recovery/request", async (route) => {
+    identifier = (route.request().postDataJSON() as { identifier: string }).identifier;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+      message: "If the account is eligible, recovery instructions will be sent to its registered email.",
+    }) });
+  });
+  await page.goto("center");
+  await page.getByRole("button", { name: "فراموشی رمز عبور؟" }).click();
+  await page.getByLabel("نام کاربری یا ایمیل ثبت‌شده").fill("steel.operator");
+  await page.getByRole("button", { name: "ارسال راهنمای بازیابی" }).click();
+  await expect(page.getByText(/اگر حساب واجد شرایط باشد/)).toBeVisible();
+  expect(identifier).toBe("steel.operator");
+});
+
+test("email change requires current password and sends verification to the new address", async ({ page }) => {
+  const { mockPortalSession } = await import("./auth-helpers");
+  await mockPortalSession(page);
+  let requestBody: { current_password: string; new_email: string } | null = null;
+  await page.route("**/v1/auth/email/change/request", async (route) => {
+    requestBody = route.request().postDataJSON() as { current_password: string; new_email: string };
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ verification_email_queued: true, expires_in_seconds: 1200 }) });
+  });
+  await page.goto("org/dashboard");
+  await page.getByRole("button", { name: "تغییر ایمیل" }).click();
+  await page.getByLabel("رمز فعلی").fill("current-password");
+  await page.getByLabel("ایمیل جدید").fill("new-contact@example.test");
+  await page.getByRole("button", { name: "ارسال پیوند تأیید" }).click();
+  await expect(page.getByText("پیوند تأیید ارسال شد")).toBeVisible();
+  expect(requestBody).toEqual({ current_password: "current-password", new_email: "new-contact@example.test" });
+});
