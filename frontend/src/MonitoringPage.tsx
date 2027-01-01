@@ -3,6 +3,7 @@ import { PageContainer, ProCard, ProTable, StatisticCard } from "@ant-design/pro
 import { Alert, Button, Form, Input, Select, Tag, Upload } from "antd";
 import type { UploadFile } from "antd";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { api } from "./api";
 
 type Baseline = { id: number; enpi_id: number; version: number; status: string; target: string };
@@ -11,8 +12,8 @@ type Result = {
   period: [string, string]; days: number; skipped_rows: number; computed_by: string;
   totals: { saving: number; saving_low: number; saving_high: number; saving_pct: number | null; verdict: string;
     saving_irr: number; saving_irr_low: number; saving_irr_high: number };
-  alerts: Alert_[]; series: { date: string; cusum: number }[];
-  assumptions: { price_irr_per_unit: string; excludes: string[]; cusum_k: number; cusum_h: number; interval: string };
+  alerts: Alert_[]; series: { date: string; cusum: number }[]; events: { status: string }[];
+  assumptions: { non_routine_events_applied: boolean; non_routine_events_pending: number; price_irr_per_unit: string; excludes: string[]; cusum_k: number; cusum_h: number; interval: string };
   baseline: { id: number; version: number; target: string; approved_by: string };
 };
 const fa = (v: number, d = 0) => v.toLocaleString("fa-IR", { maximumFractionDigits: d });
@@ -44,6 +45,7 @@ export function MonitoringPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [res, setRes] = useState<Result>();
+  const [savedId, setSavedId] = useState<number>();
   useEffect(() => {
     api("/v1/enpi/baselines").then((r) => (r.ok ? r.json() : [])).then((all: Baseline[]) => {
       const ok = all.filter((b) => b.status === "approved");
@@ -53,7 +55,7 @@ export function MonitoringPage() {
 
   const run = async () => {
     if (!file?.originFileObj || !baseId) return;
-    setBusy(true); setError(undefined); setRes(undefined);
+    setBusy(true); setError(undefined); setRes(undefined); setSavedId(undefined);
     const body = new FormData();
     body.append("file", file.originFileObj); body.append("baseline_id", String(baseId)); body.append("price_irr_per_unit", price);
     try {
@@ -67,6 +69,14 @@ export function MonitoringPage() {
       } else if (!r.ok) setError("محاسبه انجام نشد");
       else setRes(await r.json());
     } catch { setError("اتصال به سرور برقرار نشد"); } finally { setBusy(false); }
+  };
+
+  const save = async () => {
+    if (!file?.originFileObj || !baseId) return;
+    const body = new FormData();
+    body.append("file", file.originFileObj); body.append("baseline_id", String(baseId)); body.append("price_irr_per_unit", price);
+    const r = await api("/v1/enpi/monitoring/reports", { method: "POST", body });
+    if (r.ok) setSavedId((await r.json()).id); else setError("گزارش ذخیره نشد");
   };
 
   return (
@@ -97,7 +107,8 @@ export function MonitoringPage() {
         {res && (<>
           <Alert showIcon type={res.totals.verdict === "saving" ? "success" : res.totals.verdict === "overuse" ? "error" : "info"}
             message={VERDICT[res.totals.verdict][0]}
-            description={`${fa(res.days)} روز از ${jalali(res.period[0])} تا ${jalali(res.period[1])} با نسخهٔ ${fa(res.baseline.version)} (تأییدشده توسط ${res.baseline.approved_by}). ${res.skipped_rows ? `${fa(res.skipped_rows)} ردیف ناقص کنار گذاشته شد. ` : ""}چیزی ذخیره نشد.`} />
+            action={savedId ? <Link to="/org/value">گزارش {fa(savedId)} ذخیره شد؛ دفتر ارزش</Link> : <Button size="small" onClick={save}>ذخیرهٔ گزارش</Button>}
+            description={`${fa(res.days)} روز از ${jalali(res.period[0])} تا ${jalali(res.period[1])} با نسخهٔ ${fa(res.baseline.version)} (تأییدشده توسط ${res.baseline.approved_by}). ${res.skipped_rows ? `${fa(res.skipped_rows)} ردیف ناقص کنار گذاشته شد. ` : ""}${savedId ? "گزارش ذخیره شده و تغییرناپذیر است." : "تا ذخیره نکنید چیزی ثبت نمی‌شود."}`} />
           <StatisticCard.Group>
             <StatisticCard statistic={{ title: "صرفه‌جویی (مثبت) یا اتلاف (منفی)", value: fa(res.totals.saving), description: `بازه: ${fa(res.totals.saving_low)} تا ${fa(res.totals.saving_high)}` }} />
             <StatisticCard statistic={{ title: "معادل ریالی", value: rial(res.totals.saving_irr), description: `بازه: ${rial(res.totals.saving_irr_low)} تا ${rial(res.totals.saving_irr_high)}` }} />
@@ -116,7 +127,8 @@ export function MonitoringPage() {
             <li>قیمت: {res.assumptions.price_irr_per_unit} ریال به‌ازای هر واحد.</li>
             <li>بازه: ۱٫۹۶ × RMSE × √روز؛ خطاهای روزانه مستقل فرض شده‌اند.</li>
             <li>انحراف پایدار: CUSUM جدولی با k={fa(res.assumptions.cusum_k, 1)} و h={fa(res.assumptions.cusum_h, 1)} برابر RMSE.</li>
-            <li>شامل نیست: {res.assumptions.excludes.join("، ")}؛ رویدادهای غیرروتین اعمال نشده.</li></ul>} />
+            <li>شامل نیست: {res.assumptions.excludes.join("، ")}.</li>
+            <li>رویدادهای غیرروتین: {res.assumptions.non_routine_events_applied ? `${fa(res.events.filter((e) => e.status === "applied").length)} رویداد تأییدشده اعمال شد` : "هیچ رویداد تأییدشده‌ای اعمال نشد"}{res.assumptions.non_routine_events_pending ? ` — ${fa(res.assumptions.non_routine_events_pending)} رویداد منتظر تأیید است و اعمال نشد` : ""}.</li></ul>} />
         </>)}
       </ProCard>
     </PageContainer>

@@ -1,7 +1,7 @@
 # Nemo (نمو) — Energy Management Platform
 
 ISO 50001-based industrial energy management platform, first focus: steel (pilot: hot plate rolling mill).
-**Live demo (GitHub Pages, synthetic data):** https://nrazaniemail-ship-it.github.io/enms/
+**Live demo (GitHub Pages, synthetic data):** https://nrazaniemail-ship-it.github.io/energymanagementplatform/
 
 > Version 0.1.0 — pilot-stage source. All numbers in the repository, tests and demo UI are **synthetic**; no customer data.
 

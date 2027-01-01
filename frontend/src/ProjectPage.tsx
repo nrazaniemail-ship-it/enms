@@ -1,11 +1,15 @@
-import { PageContainer, ProCard } from "@ant-design/pro-components";
+import { ModalForm, PageContainer, ProCard, ProFormSelect, ProFormText } from "@ant-design/pro-components";
+import { useGetIdentity } from "@refinedev/core";
 import { Alert, Button, Input, Progress, Select, Space, Spin, Tag, message } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "./api";
+import { AuditPacks } from "./AuditPacks";
 
+type Ev = { id: number; kind: string; title: string; reference: string; added_by: string; voided: boolean; void_reason: string | null };
+const KIND: Record<string, string> = { document: "سند", record: "سابقه", link: "لینک", system: "سامانه" };
 type Step = { code: string; phase: string; phase_title: string; clause: string | null; title: string; summary: string;
-  depends_on: string[]; route: string | null; ref_standard: string | null; ref_project_id: number | null; status: string; note: string | null; updated_by: string | null; suggested_done: boolean };
+  depends_on: string[]; route: string | null; ref_standard: string | null; ref_project_id: number | null; status: string; note: string | null; updated_by: string | null; worked_by: string | null; suggested_done: boolean; evidence: Ev[] };
 type Project = { id: number; name: string; edition: string; goal: string; template_version: number; created_by: string;
   progress: { done: number; total: number }; steps: Step[] };
 const STATUS = { todo: "انجام نشده", doing: "در حال انجام", done: "انجام شد", blocked: "متوقف", not_applicable: "قابل اجرا نیست" };
@@ -14,6 +18,9 @@ const COLOR: Record<string, string> = { done: "green", doing: "blue", blocked: "
 export function ProjectPage() {
   const { id } = useParams();
   const [p, setP] = useState<Project>();
+  const { data: me } = useGetIdentity<{ username: string }>();
+  const [sod, setSod] = useState(true);
+  useEffect(() => { api("/v1/policy").then((r) => (r.ok ? r.json() : undefined)).then((d) => d && setSod(d.segregation_of_duties)); }, []);
   const load = useCallback(async () => {
     const res = await api(`/v1/projects/${id}`);
     if (res.status === 401) window.location.assign("/login");
@@ -24,9 +31,20 @@ export function ProjectPage() {
   const patch = async (code: string, body: object) => {
     const res = await api(`/v1/projects/${id}/steps/${code}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (res.status === 409) message.error(`ابتدا گام‌های پیش‌نیاز را کامل کنید: ${(await res.json()).detail.unmet.join("، ")}`);
-    else if (res.status === 403) message.error("نقش شما اجازهٔ تغییر ندارد");
-    else if (!res.ok) message.error("ذخیره نشد");
+    else if (res.status === 403) message.error((await res.json()).detail === "separation_of_duties"
+      ? "جداسازی وظایف: کسی که روی این گام کار کرده نمی‌تواند خودش آن را ببندد؛ همکار دیگری باید ببندد"
+      : "نقش شما اجازهٔ تغییر ندارد");
+    else if (res.status === 422) {
+      const d = (await res.json()).detail;
+      message.error(d === "evidence_required" ? "برای بستن گام حداقل یک شاهد (سند، سابقه یا لینک) ثبت کنید"
+        : d === "justification_required" ? "برای «قابل اجرا نیست» دلیل را (حداقل ۱۰ نویسه) در یادداشت بنویسید" : "ذخیره نشد");
+    } else if (!res.ok) message.error("ذخیره نشد");
     await load();
+  };
+  const evApi = async (path: string, body: object) => {
+    const res = await api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!res.ok) { message.error(res.status === 409 ? "گام بسته است؛ ابتدا آن را دوباره باز کنید" : "ثبت نشد"); return false; }
+    await load(); return true;
   };
   if (!p) return <Spin style={{ margin: 48 }} />;
   const phases = [...new Set(p.steps.map((s) => s.phase))];
@@ -39,6 +57,7 @@ export function ProjectPage() {
           description={<><Progress percent={Math.round((100 * p.progress.done) / p.progress.total)} />
             مسیر اجرا نسخهٔ {p.template_version.toLocaleString("fa-IR")} است و هنگام ساخت پروژه ثبت شده؛ تغییرات بعدی قالب روی این پروژه اثر نمی‌گذارد.
             شمارهٔ بندها فقط اشاره‌ای به متن استاندارد است؛ آن را با نسخهٔ مجاز خود تطبیق دهید.</>} />
+        <AuditPacks projectId={p.id} />
         {phases.map((ph) => (
           <ProCard key={ph} title={p.steps.find((s) => s.phase === ph)!.phase_title} headerBordered>
             {p.steps.filter((s) => s.phase === ph).map((s) => (
@@ -51,9 +70,37 @@ export function ProjectPage() {
                   </Space>
                   <div>{s.summary}</div>
                   {s.depends_on.length > 0 && <small>پیش‌نیاز: {s.depends_on.join("، ")}</small>}
+                  <div>
+                    <strong>شواهد</strong>
+                    {s.evidence.length === 0 && <span style={{ marginInlineStart: 8, opacity: 0.7 }}>
+                      {["done", "not_applicable"].includes(s.status) ? "بدون شاهد (بسته‌شده پیش از الزام شواهد)" : "هنوز ثبت نشده"}</span>}
+                    {s.evidence.map((e) => (
+                      <div key={e.id} style={{ marginTop: 4 }}>
+                        <Tag color={e.kind === "system" ? "gold" : undefined}>{KIND[e.kind]}</Tag>
+                        <span style={e.voided ? { textDecoration: "line-through", opacity: 0.6 } : undefined}>
+                          {e.title} — {e.reference.startsWith("http") ? <a href={e.reference} target="_blank" rel="noreferrer" dir="ltr">{e.reference}</a> : <span dir="ltr">{e.reference}</span>}
+                        </span>
+                        <small> ({e.added_by}{e.voided ? ` · ابطال‌شده: ${e.void_reason}` : ""})</small>
+                        {!e.voided && e.kind !== "system" && !["done", "not_applicable"].includes(s.status) && (
+                          <ModalForm<{ reason: string }> title="ابطال شاهد" trigger={<Button size="small" type="link">ابطال</Button>} modalProps={{ destroyOnClose: true }}
+                            onFinish={(v) => evApi(`/v1/projects/${p.id}/steps/${s.code}/evidence/${e.id}/void`, v)}>
+                            <ProFormText name="reason" label="دلیل ابطال" rules={[{ required: true, min: 5, message: "حداقل ۵ نویسه" }]} />
+                          </ModalForm>)}
+                      </div>))}
+                    {!["done", "not_applicable"].includes(s.status) && (
+                      <ModalForm<{ kind: string; title: string; reference: string }> title="افزودن شاهد" initialValues={{ kind: "document" }}
+                        trigger={<Button size="small" style={{ marginTop: 6 }}>افزودن شاهد</Button>} modalProps={{ destroyOnClose: true }}
+                        onFinish={(v) => evApi(`/v1/projects/${p.id}/steps/${s.code}/evidence`, v)}>
+                        <ProFormSelect name="kind" label="نوع" rules={[{ required: true }]}
+                          options={[{ value: "document", label: "سند" }, { value: "record", label: "سابقه (مثلاً صورت‌جلسه)" }, { value: "link", label: "لینک" }]} />
+                        <ProFormText name="title" label="عنوان" rules={[{ required: true, min: 2 }]} />
+                        <ProFormText name="reference" label="شمارهٔ سند، محل نگهداری یا نشانی (لینک باید با https:// شروع شود)" fieldProps={{ dir: "ltr" }} rules={[{ required: true, min: 3 }]} />
+                      </ModalForm>)}
+                  </div>
                   <Space wrap>
                     <Select value={s.status} style={{ width: 150 }} onChange={(status) => patch(s.code, { status })}
-                      options={Object.entries(STATUS).map(([value, label]) => ({ value, label }))} />
+                      options={Object.entries(STATUS).map(([value, label]) => ({ value, label,
+                        disabled: sod && s.worked_by === me?.username && (value === "done" || value === "not_applicable") && s.status !== value }))} />
                     {s.route && <Link to={s.route}><Button size="small">برو به ابزار</Button></Link>}
                     {s.ref_standard && (s.ref_project_id
                       ? <Link to={`/org/projects/${s.ref_project_id}`}><Button size="small">جزئیات اجرا در پروژهٔ {s.ref_standard.replace("iso-", "ISO ")}</Button></Link>
@@ -61,7 +108,7 @@ export function ProjectPage() {
                   </Space>
                   <Input.TextArea defaultValue={s.note ?? ""} placeholder="یادداشت و شواهد (مثلاً نام سند)" autoSize
                     onBlur={(e) => e.target.value !== (s.note ?? "") && patch(s.code, { note: e.target.value })} />
-                  {s.updated_by && <small>آخرین تغییر: {s.updated_by}</small>}
+                  {s.updated_by && <small>آخرین تغییر: {s.updated_by}{s.worked_by ? ` · آخرین کار روی گام: ${s.worked_by}` : ""}</small>}
                 </Space>
               </ProCard>
             ))}
