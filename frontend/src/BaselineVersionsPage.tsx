@@ -13,7 +13,7 @@ const fa = (v: number | null, d = 3) => (v == null ? "—" : v.toLocaleString("f
 const jalali = (iso: string) => new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "UTC" }).format(new Date(iso));
 
 export function BaselineVersionsPage() {
-  const table = useRef<ActionType>();
+  const table = useRef<ActionType | undefined>(undefined);
   const { data: me } = useGetIdentity<{ role: string; username: string }>();
   const canApprove = me?.role === "admin" || me?.role === "energy_manager";
   const approve = async (id: number) => {
