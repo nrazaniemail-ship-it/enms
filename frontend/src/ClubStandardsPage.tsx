@@ -1,4 +1,4 @@
-import { ArrowLeftOutlined, BookOutlined, CheckCircleOutlined, CompassOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, BookOutlined, CompassOutlined } from "@ant-design/icons";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { Alert, Button, Card, Col, Empty, Row, Spin, Steps, Tag, Typography, message } from "antd";
 import { useEffect, useState } from "react";
@@ -90,7 +90,7 @@ export function ClubStandardsPage() {
               <Tag color={s.path_available ? "success" : "default"}>{s.path_available ? "دارای مسیر اجرایی" : "در نقشه راه"}</Tag>
               <Typography.Text type="secondary" dir="ltr">{s.edition}</Typography.Text>
             </Row>
-            <Button block type="primary" ghost style={{ marginTop: 16 }} disabled={!s.path_available}>
+            <Button block type="primary" ghost style={{ marginTop: 16 }} >
               <Link to={`/club/standards/${s.slug}`}>مشاهده گام‌های پیاده‌سازی</Link>
             </Button>
           </Card>
