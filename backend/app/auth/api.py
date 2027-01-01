@@ -1,4 +1,7 @@
+import hashlib
+import hmac
 import secrets
+import uuid
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -9,8 +12,9 @@ from sqlalchemy.orm import Session
 from app.auth.advanced_security import (consume_recovery_code, decrypt_secret, encrypt_secret,
                                         hash_recovery_codes, matching_totp_counter, new_recovery_codes, new_secret)
 from app.auth.core import COOKIE, CSRF_COOKIE, Ctx, current, hasher, portal_admin, sha, verify
-from app.auth.models import AuthSession, Membership, SecurityEvent, User, utcnow
+from app.auth.models import AuthLoginBucket, AuthSession, Membership, SecurityEvent, User, utcnow
 from app.config import get_settings
+from app.auth.outbox import enqueue_auth_email
 from app.db import get_session
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
@@ -46,6 +50,10 @@ class MfaProof(BaseModel):
     code: str = Field(min_length=6, max_length=64)
 
 
+class RecoveryRequest(BaseModel):
+    identifier: str = Field(min_length=3, max_length=254)
+
+
 class RecoveryRedeem(BaseModel):
     token: str = Field(min_length=32, max_length=128)
     new_password: str = Field(min_length=1, max_length=256)
@@ -74,20 +82,21 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
     if not request.headers.get("content-type", "").startswith("application/json"):
         raise HTTPException(415, "JSON required")
     now = utcnow()
-    ip = request.client.host if request.client else None
-    # Serialize PostgreSQL attempts per source IP before evaluating the database-backed window.
-    if ip and db.bind and db.bind.dialect.name == "postgresql":
-        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:ip))"), {"ip": ip})
-        # RLS permits this pre-auth query to see only failed-login events for this IP.
-        db.execute(text("SELECT set_config('app.client_ip', :ip, true)"), {"ip": ip})
-    recent = db.scalar(select(func.count()).select_from(SecurityEvent).where(
-        SecurityEvent.kind == "login_failed", SecurityEvent.ip == ip,
-        SecurityEvent.at > now - timedelta(minutes=cfg.lock_minutes)))
-    if recent >= cfg.ip_max_failures:
+    ip = request.client.host if request.client else "unknown"
+    username = body.username.strip().lower()
+    if not cfg.auth_throttle_key:
+        raise HTTPException(503, "distributed authentication throttling is not configured")
+    throttle_digest = hmac.new(cfg.auth_throttle_key.encode(),
+        f"{username}|{ip}".encode(), hashlib.sha256).hexdigest()
+    if db.bind and db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:bucket))"), {"bucket": throttle_digest})
+    bucket = db.get(AuthLoginBucket, throttle_digest, with_for_update=True)
+    if bucket and bucket.blocked_until and bucket.blocked_until > now:
         _event(db, request, "login_throttled", portal=body.portal)
         db.commit()
         raise HTTPException(429, "too many attempts")
-    username = body.username.strip().lower()
+    if bucket and bucket.window_started_at < now - timedelta(minutes=cfg.lock_minutes):
+        bucket.window_started_at, bucket.failures, bucket.blocked_until = now, 0, None
     # Email is never accepted as an alternate login identifier.
     user = db.scalar(select(User).where(User.username == username).with_for_update())
     ok = verify(user.password_hash if user else _DUMMY, body.password)
@@ -100,6 +109,12 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
         bind_tenant(db, member.tenant_id)
     locked = bool(user and user.locked_until and user.locked_until > now)
     if not (ok and user and user.is_active and member) or locked:
+        if bucket is None:
+            bucket = AuthLoginBucket(key_hash=throttle_digest, window_started_at=now, failures=0)
+            db.add(bucket)
+        bucket.failures += 1
+        if bucket.failures >= cfg.ip_max_failures:
+            bucket.blocked_until = now + timedelta(minutes=cfg.lock_minutes)
         if user and not ok and not locked:
             user.failed_count += 1
             if user.failed_count >= cfg.max_failures:
@@ -128,12 +143,15 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
             raise HTTPException(401, "invalid credentials")
         _event(db, request, "mfa_challenge_success", user.id, portal=body.portal, tenant_id=member.tenant_id)
     user.failed_count, user.locked_until = 0, None
+    if bucket:
+        bucket.failures, bucket.blocked_until, bucket.window_started_at = 0, None, now
     token = secrets.token_urlsafe(32)
     csrf = sha("nemo-csrf:" + token)
-    ttl = cfg.session_hours * 3600
+    purpose = "password_change" if user.must_change_password else "standard"
+    ttl = cfg.password_change_session_minutes * 60 if purpose == "password_change" else cfg.session_hours * 3600
     db.add(AuthSession(user_id=user.id, tenant_id=member.tenant_id, portal=member.portal,
                        token_hash=sha(token), csrf_hash=sha(csrf), expires_at=now + timedelta(seconds=ttl),
-                       last_seen_at=now, last_ip=ip))
+                       last_seen_at=now, last_ip=ip, family_id=str(uuid.uuid4()), purpose=purpose))
     _event(db, request, "login_ok", user.id, portal=member.portal, tenant_id=member.tenant_id)
     db.commit()
     opts = dict(max_age=ttl, secure=cfg.cookie_secure, samesite=cfg.cookie_samesite)
@@ -269,10 +287,32 @@ def issue_recovery(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
     user.mfa_enabled, user.mfa_secret_encrypted, user.mfa_last_counter = False, None, None
     user.mfa_pending_expires_at, user.recovery_code_hashes = None, []
     user.recovery_token_expires_at = utcnow() + timedelta(minutes=20)
+    if not user.email:
+        raise HTTPException(409, "user has no registered delivery email")
+    enqueue_auth_email(db, user.email, raw, "recovery", ctx.session.tenant_id)
     _revoke(db, user.id)
     _event(db, request, "admin_recovery_grant_issued", user.id, ctx.user.id, ctx.session.portal, ctx.session.tenant_id)
     db.commit()
-    return {"recovery_token": raw, "expires_in_seconds": 1200, "single_use": True}
+    return {"email_queued": True, "expires_in_seconds": 1200, "single_use": True}
+
+
+@router.post("/recovery/request")
+def request_recovery(body: RecoveryRequest, request: Request, db: Session = Depends(get_session)):
+    # Identical response for unknown identifiers and successful requests.
+    identifier = body.identifier.strip().lower()
+    user = db.scalar(select(User).where((User.username == identifier) | (User.email == identifier)).with_for_update())
+    if user and user.is_active and user.email:
+        membership = db.scalar(select(Membership).where(Membership.user_id == user.id).order_by(Membership.id))
+        if membership:
+            token = secrets.token_urlsafe(32)
+            user.recovery_token_hash = sha(token)
+            user.recovery_token_expires_at = utcnow() + timedelta(minutes=20)
+            user.recovery_token_portal, user.recovery_token_tenant_id = membership.portal, membership.tenant_id
+            enqueue_auth_email(db, user.email, token, "recovery", membership.tenant_id)
+            _event(db, request, "password_recovery_requested", user.id,
+                   portal=membership.portal, tenant_id=membership.tenant_id)
+    db.commit()
+    return {"message": "If the account is eligible, recovery instructions will be sent to its registered email."}
 
 
 @router.post("/recovery/redeem", status_code=204)
