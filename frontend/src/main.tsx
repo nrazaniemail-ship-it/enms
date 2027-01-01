@@ -67,7 +67,7 @@ function Shell() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <BrowserRouter>
+  <BrowserRouter basename={import.meta.env.BASE_URL}>
     <ConfigProvider direction="rtl" locale={faIR}
       theme={{ token: { colorPrimary: "#2f4a63", borderRadius: 4, fontFamily: "Vazirmatn, Tahoma, sans-serif" } }}>
       <Refine routerProvider={routerProvider} authProvider={authProvider}>

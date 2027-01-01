@@ -1,10 +1,12 @@
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
+export const API_CONFIGURED = import.meta.env.DEV || Boolean(API_BASE_URL);
 const csrf = () => document.cookie.match(/(?:^|; )nemo_csrf=([^;]+)/)?.[1] ?? "";
 
-/** Same-origin API call: session travels in an HttpOnly cookie, tenant is decided by the server. */
+/** Same-origin in local development; production uses the configured API origin. */
 export function api(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   if (init.method && init.method !== "GET") headers.set("X-CSRF-Token", csrf());
-  return fetch(path, { ...init, headers });
+  return fetch(`${API_BASE_URL}${path}`, { ...init, headers, credentials: "include" });
 }
 
 export type Issue = { row: number; column: string; code: string; message: string };
