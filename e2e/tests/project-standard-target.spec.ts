@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { mockPortalSession } from "./auth-helpers";
+
+test.beforeEach(async ({ page }) => { await mockPortalSession(page); });
 
 test("project creation uses the built-in catalogue and persists locally", async ({ page }) => {
   await page.goto("org/projects");
