@@ -116,18 +116,12 @@ function preserveOrReissueCode(user: UserRecord, portal: Portal, role: string, r
 function roleLabel(portal: Portal, role: string) {
   return (portal === "center" ? CENTER_ROLES : ROLES)[role] ?? role;
 }
-function temporaryPassword() {
-  const bytes = new Uint8Array(12);
-  globalThis.crypto.getRandomValues(bytes);
-  return Array.from(bytes, (v) => (v % 36).toString(36)).join("");
-}
-
 function UserFormModal({ portal, target, onClose, onSaved }: {
   portal: Portal; target: UserRecord | "new" | null; onClose: () => void; onSaved: () => void;
 }) {
   const [form] = Form.useForm<UserFormValues>();
   const [saving, setSaving] = useState(false);
-  const [api, holder] = message.useMessage();
+  const [toast, holder] = message.useMessage();
   const center = portal === "center";
   const roleOptions = Object.entries(center ? CENTER_ROLES : ROLES).map(([value, label]) => ({ value, label }));
   const save = async () => {
@@ -137,7 +131,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
       const users = readUsers(portal);
       const normalizedEmail = values.email.trim().toLowerCase();
       if (users.some((u) => u.id !== (target && target !== "new" ? target.id : "") && u.email.toLowerCase() === normalizedEmail)) {
-        api.error("این ایمیل قبلاً برای کاربر دیگری ثبت شده است.");
+        toast.error("این ایمیل قبلاً برای کاربر دیگری ثبت شده است.");
         return;
       }
       if (target === "new") {
@@ -175,7 +169,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         } : u));
       }
       onClose();
-      api.success("پروفایل ذخیره شد.");
+      toast.success("پروفایل ذخیره شد.");
       onSaved();
     } catch (error) {
       if (error && typeof error === "object" && "errorFields" in error) return;
@@ -235,17 +229,30 @@ export function UsersPage({ portal = "club" }: { portal?: Portal }) {
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [toast, holder] = message.useMessage();
   useEffect(() => { setUsers(readUsers(portal)); }, [portal]);
   const rows = useMemo(() => {
     const q = query.trim().toLocaleLowerCase();
     return users.filter((u) => !q || [u.code, u.name, u.email, u.phone].some((v) => v?.toLocaleLowerCase().includes(q)));
   }, [users, query]);
   const refresh = () => { setLoading(true); setUsers(readUsers(portal)); setLoading(false); };
+  const resetAll = async () => {
+    try {
+      const response = await api("/v1/users/password/reset-all", { method: "POST" });
+      if (!response.ok) throw new Error("بازنشانی رمز کاربران این محیط انجام نشد.");
+      const result = await response.json() as { reset_count: number };
+      toast.success("رمز موقت برای " + result.reset_count + " حساب صادر شد؛ تغییر رمز در ورود بعدی اجباری است.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "عملیات ناموفق بود."); }
+  };
   return <div>
+    {holder}
     <Space style={{ width: "100%", justifyContent: "space-between", marginBottom: 16 }} wrap>
       <Title level={3} style={{ margin: 0 }}>کاربران</Title>
       <Space wrap>
         <Input.Search placeholder="جستجوی نام، ایمیل یا کد" allowClear onSearch={setQuery} style={{ width: 260 }} />
+        <Popconfirm title="رمز همه حساب‌های این محیط بازنشانی شود؟" description="نشست‌های فعال بسته می‌شوند و همه کاربران باید در ورود بعدی رمز را تغییر دهند." okText="تأیید بازنشانی" cancelText="انصراف" onConfirm={() => void resetAll()}>
+          <Button danger>بازنشانی رمز همه کاربران</Button>
+        </Popconfirm>
         <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreating(true)}>پروفایل جدید</Button>
       </Space>
     </Space>
