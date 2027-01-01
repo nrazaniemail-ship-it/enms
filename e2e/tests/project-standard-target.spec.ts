@@ -81,8 +81,8 @@ test("new project selects ISO 50001 and displays the created project", async ({ 
 
   const standard = dialog.getByRole("combobox").first();
   await standard.click();
-  await page.getByText("ISO 50001 — ISO 50001:2018 + Amd 1:2024 · بسته تفصیلی").click();
-  await expect(standard).toContainText("ISO 50001");
+  await page.getByText("ISO 50001 — ISO 50001:2018 + Amd 1:2024 · بسته تفصیلی", { exact: true }).click();
+  await expect(dialog.getByText("ISO 50001 — ISO 50001:2018 + Amd 1:2024 · بسته تفصیلی", { exact: true })).toBeVisible();
 
   await dialog.getByRole("button", { name: "تایید" }).click();
 
