@@ -1,8 +1,8 @@
 import { localFirstFetch } from "./localFirst";
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\\/+$/, "");
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
 // GitHub Pages is a static host, never a valid authentication API origin.
-const IS_GITHUB_PAGES_ORIGIN = /\\.github\\.io(?:\\/|$)/i.test(API_BASE_URL);
+const IS_GITHUB_PAGES_ORIGIN = /\.github\.io(?:\/|$)/i.test(API_BASE_URL);
 export const API_CONFIGURED = import.meta.env.DEV || Boolean(API_BASE_URL && !IS_GITHUB_PAGES_ORIGIN);
 let csrfToken = "";
 let lastSessionRotationAt = 0;
@@ -11,7 +11,7 @@ const csrf = () => csrfToken;
 
 /** Local-first energy data stays in browser storage; auth remains a separate Backend service. */
 export async function api(path: string, init: RequestInit = {}): Promise<Response> {
-  if (/^\\/v1\\/(standards|projects|daily-energy)(\\/|$)/.test(path) || path === "/v1/enpi/boundaries" || path === "/v1/policy") {
+  if (/^\/v1\/(standards|projects|daily-energy)(\/|$)/.test(path) || path === "/v1/enpi/boundaries" || path === "/v1/policy") {
     return localFirstFetch(path, init);
   }
   if (!API_CONFIGURED) {
