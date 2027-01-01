@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "./portal-shell.css";
 import { Avatar, Button, ConfigProvider, Modal, Segmented, Space, Typography, theme } from "antd";
 import { LogoutOutlined, UserOutlined } from "@ant-design/icons";
 import { ProLayout } from "@ant-design/pro-components";
