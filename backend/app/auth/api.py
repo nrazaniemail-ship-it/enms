@@ -227,6 +227,8 @@ def issue_recovery(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
         raise HTTPException(404, "not found")
     raw = secrets.token_urlsafe(32)
     user.recovery_token_hash = sha(raw)
+    user.password_hash = hasher.hash(secrets.token_urlsafe(48))
+    user.must_change_password = False
     # Admin-verified recovery also resets a lost second factor; the user must enroll again.
     user.mfa_enabled, user.mfa_secret_encrypted, user.mfa_last_counter = False, None, None
     user.mfa_pending_expires_at, user.recovery_code_hashes = None, []
