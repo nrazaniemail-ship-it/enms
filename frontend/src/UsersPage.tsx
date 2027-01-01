@@ -127,6 +127,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
   const save = async () => {
     const values = await form.validateFields();
     setSaving(true);
+    let activationGrant: string | null = null;
     try {
       const users = readUsers(portal);
       const normalizedEmail = values.email.trim().toLowerCase();
@@ -144,7 +145,8 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
           const detail = await accountResponse.json().catch(() => ({})) as { detail?: string };
           throw new Error(detail.detail ?? "ایجاد حساب ورود در سرویس هویت انجام نشد.");
         }
-        const account = await accountResponse.json() as { id: number };
+        const account = await accountResponse.json() as { id: number; recovery_token?: string };
+        activationGrant = account.recovery_token ?? null;
         const record: UserRecord = {
           id: newId(), authUserId: account.id, code: makeCode(portal, role, users, center ? Array.from(new Set([role, ...(values.roles ?? [])])) : [role], values.directoryType), name: values.name.trim(),
           email: values.email.trim().toLowerCase(), phone: values.phone?.trim(), nationalId: values.nationalId?.trim(),
@@ -176,7 +178,11 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         } : u));
       }
       onClose();
-      toast.success("پروفایل ذخیره شد. برای تحویل امن اعتبار ورود، از بخش حساب کاربر کد بازیابی یک‌بارمصرف صادر کنید.");
+      if (activationGrant) Modal.info({ title: "کد فعال‌سازی یک‌بارمصرف حساب", width: 620,
+        content: <><Alert type="warning" message="این کد فقط یک‌بار و تا ۲۰ دقیقه معتبر است. آن را از کانال امن به کاربر تحویل دهید." />
+          <Input.TextArea readOnly autoSize value={activationGrant} dir="ltr" style={{marginTop:12}} />
+          <Button block style={{marginTop:8}} icon={<CopyOutlined />} onClick={() => void navigator.clipboard?.writeText(activationGrant ?? "")}>کپی کد فعال‌سازی</Button></> });
+      else toast.success("پروفایل ذخیره شد.");
       onSaved();
     } catch (error) {
       if (error && typeof error === "object" && "errorFields" in error) return;
