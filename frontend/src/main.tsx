@@ -9,6 +9,7 @@ import { authProvider } from "./auth";
 import dataProvider from "./dataProvider";
 import { resources } from "./resources";
 import { LandingPage } from "./LandingPage";
+import { PortalAuthGate } from "./PortalAuthGate";
 import { CenterPortalProvider, ClubPortalProvider } from "./PortalContexts";
 import { CenterEnergyShell, EnergyClubShell } from "./PortalShells";
 import "./portal-landing.css";
@@ -35,10 +36,10 @@ const queryClient = new QueryClient({
 });
 
 function CenterPortalRoot() {
-  return <CenterPortalProvider><CenterEnergyShell /></CenterPortalProvider>;
+  return <PortalAuthGate portal="center"><CenterPortalProvider><CenterEnergyShell /></CenterPortalProvider></PortalAuthGate>;
 }
 function ClubPortalRoot() {
-  return <ClubPortalProvider><EnergyClubShell /></ClubPortalProvider>;
+  return <PortalAuthGate portal="club"><ClubPortalProvider><EnergyClubShell /></ClubPortalProvider></PortalAuthGate>;
 }
 
 createRoot(document.getElementById("root")!).render(
