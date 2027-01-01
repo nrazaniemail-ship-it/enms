@@ -45,11 +45,20 @@ def totp(secret: str, at: int | None = None) -> str:
     return f"{value:06d}"
 
 
-def verify_totp(secret: str, code: str, at: int | None = None) -> bool:
+def matching_totp_counter(secret: str, code: str, at: int | None = None,
+                         last_counter: int | None = None) -> int | None:
     if len(code) != 6 or not code.isdigit():
-        return False
-    now = time.time() if at is None else at
-    return any(hmac.compare_digest(totp(secret, int(now) + shift * 30), code) for shift in (-30, 0, 30))
+        return None
+    counter = int((time.time() if at is None else at) // 30)
+    for candidate in (counter - 1, counter, counter + 1):
+        if (last_counter is None or candidate > last_counter) and hmac.compare_digest(totp(secret, candidate * 30), code):
+            return candidate
+    return None
+
+
+def verify_totp(secret: str, code: str, at: int | None = None,
+                last_counter: int | None = None) -> bool:
+    return matching_totp_counter(secret, code, at, last_counter) is not None
 
 
 def new_recovery_codes(count: int = 10) -> list[str]:
