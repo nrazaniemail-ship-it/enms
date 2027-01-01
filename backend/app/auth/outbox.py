@@ -22,6 +22,14 @@ def _fernet():
         raise HTTPException(503, "Transactional email outbox encryption key is invalid") from exc
 
 
+def email_outbox_ready() -> bool:
+    try:
+        _fernet()
+        return True
+    except HTTPException:
+        return False
+
+
 def enqueue_auth_email(db: Session, recipient: str, token: str, purpose: str,
                        tenant_id: int | None = None) -> None:
     cfg = get_settings()
