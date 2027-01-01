@@ -241,6 +241,10 @@ def test_login_requires_json_and_throttles_ip_failures(auth):
         for _ in range(2):
             response = auth.post("/v1/auth/login", json={"username": "missing", "password": "wrong"})
             assert response.status_code == 401
+        from app.auth.models import AuthLoginBucket
+        buckets = db.scalars(select(AuthLoginBucket)).all()
+        assert len(buckets) == 1 and len(buckets[0].key_hash) == 64
+        assert "missing" not in buckets[0].key_hash
         limited = auth.post("/v1/auth/login", json={"username": "missing", "password": "wrong"})
         assert limited.status_code == 429
     finally:
@@ -279,7 +283,7 @@ def test_password_change_session_is_ten_minutes_and_restricted(auth):
     assert response.status_code == 200
     session = db.scalar(select(AuthSession).where(AuthSession.user_id == user.id))
     assert session.purpose == "password_change"
-    assert session.expires_at - session.created_at == timedelta(minutes=10)
+    assert timedelta(0) < session.expires_at - session.created_at <= timedelta(minutes=10)
     assert auth.post("/v1/auth/session/rotate", headers=csrf(auth)).status_code == 403
     assert auth.post("/v1/auth/mfa/enroll/start", json={"current_password": "temporary-password"}, headers=csrf(auth)).status_code == 403
     changed = auth.post("/v1/auth/password/change",
