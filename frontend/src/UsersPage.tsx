@@ -334,7 +334,7 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
       const response = await api("/v1/users/" + authUserId + "/password/reset", { method: "POST" });
       if (!response.ok) throw new Error("ارسال پیوند بازیابی ناموفق بود.");
       update((u) => ({ ...u, authUserId, credentialStatus: "temporary" }));
-      toast.success("پیوند بازیابی به ایمیل ثبت‌شده کاربر ارسال شد.");
+      apiMessage.success("پیوند بازیابی به ایمیل ثبت‌شده کاربر ارسال شد.");
     } catch (error) {
       apiMessage.error(error instanceof Error ? error.message : "عملیات حساب ورود انجام نشد.");
     }
