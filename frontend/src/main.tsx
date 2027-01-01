@@ -24,6 +24,7 @@ import { BillsPage } from "./BillsPage";
 import { UsersPage } from "./UsersPage";
 import { ImportPage } from "./ImportPage";
 import { LoginPage } from "./LoginPage";
+import { DashboardPage } from "./DashboardPage";
 
 // Ant Design 5's static APIs use the legacy ReactDOM renderer internally.
 // Bridge that renderer to React 19's createRoot API.
@@ -55,6 +56,7 @@ const queryClient = new QueryClient({
 // Navigation is presentation only. Authorization must always be enforced by the API.
 const MENUS = {
   org: [
+    { path: "/org/dashboard", name: "داشبورد" },
     { path: "/org/projects", name: "پروژه‌ها" },
     { path: "/org/standards", name: "استانداردها" },
     { path: "/org/bills", name: "قبض‌ها" },
@@ -95,6 +97,7 @@ function Shell() {
       ]}
     >
       <Routes>
+        <Route path="/org/dashboard" element={<DashboardPage />} />
         <Route path="/org/projects/:id" element={<ProjectPage />} />
         <Route path="/org/projects" element={<ProjectsPage />} />
         <Route path="/org/standards" element={<StandardsPage />} />
@@ -110,7 +113,7 @@ function Shell() {
         <Route path="/org/settings" element={!me ? null : me.role === "admin" ? <SettingsPage /> : <Navigate to="/org/bills" replace />} />
         <Route path="/org/import" element={<ImportPage />} />
         <Route path="/provider" element={<Result title="درگاه ارزیاب هنوز ساخته نشده" subTitle="پیش‌نیاز: هویت، عضویت و مجوز در backend" />} />
-        <Route path="*" element={<Navigate to="/org/projects" replace />} />
+        <Route path="*" element={<Navigate to="/org/dashboard" replace />} />
       </Routes>
     </ProLayout>
   );
