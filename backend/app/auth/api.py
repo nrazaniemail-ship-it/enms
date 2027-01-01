@@ -18,8 +18,8 @@ _DUMMY = hasher.hash("timing-equaliser")
 
 
 class Login(BaseModel):
-    email: str | None = Field(default=None, max_length=254)
-    username: str | None = Field(default=None, max_length=64)  # legacy clients only
+    # Username is the sole login identifier. Email is a contact/delivery address.
+    username: str = Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9._@+-]+$")
     password: str = Field(max_length=256)
     portal: str = Field(default="club", pattern="^(center|club)$")
     otp: str | None = Field(default=None, min_length=6, max_length=6)
@@ -87,12 +87,9 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
         _event(db, request, "login_throttled", portal=body.portal)
         db.commit()
         raise HTTPException(429, "too many attempts")
-    identifier = (body.email or body.username or "").strip().lower()
-    if not identifier or (body.email and "@" not in identifier):
-        raise HTTPException(422, "valid email is required")
-    # Email is canonical; username lookup is retained only for accounts not yet migrated.
-    from sqlalchemy import or_
-    user = db.scalar(select(User).where(or_(User.email == identifier, User.username == identifier)).with_for_update())
+    username = body.username.strip().lower()
+    # Email is never accepted as an alternate login identifier.
+    user = db.scalar(select(User).where(User.username == username).with_for_update())
     ok = verify(user.password_hash if user else _DUMMY, body.password)
     member = user and db.scalar(select(Membership).where(
         Membership.user_id == user.id, Membership.portal == body.portal).order_by(Membership.id))
