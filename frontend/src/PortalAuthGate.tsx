@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Button, Card, Flex, Form, Input, Spin, Typography } from "antd";
 import { useLocation, useNavigate } from "react-router";
-import { API_CONFIGURED, api } from "./api";
+import { API_CONFIGURED, api, setCsrfToken } from "./api";
 
 type Portal = "center" | "club";
 type Identity = { id: number; username: string; role: string; portal: Portal; must_change_password: boolean };
@@ -22,7 +22,8 @@ export function PortalAuthGate({ portal, children }: { portal: Portal; children:
     try {
       const response = await api("/v1/auth/me");
       if (!response.ok) { setIdentity(null); return; }
-      const data = await response.json() as Identity;
+      const data = await response.json() as Identity & { csrf_token?: string };
+      setCsrfToken(data.csrf_token ?? "");
       setIdentity(data.portal === portal ? data : null);
     } catch { setIdentity(null); }
     finally { setChecking(false); }
