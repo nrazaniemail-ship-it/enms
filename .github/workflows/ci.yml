@@ -51,14 +51,14 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -e "backend[dev,postgres]"
-      - name: Apply all Alembic migrations on PostgreSQL (including 0020)
+      - name: Apply all Alembic migrations on PostgreSQL (including 0021)
         env:
           EMP_DATABASE_URL: postgresql+psycopg://nemo:nemo_test@localhost:5432/nemo_test
         run: |
           cd backend
           alembic upgrade head
           alembic current
-          python -c 'import os; from sqlalchemy import create_engine, text; e=create_engine(os.environ["EMP_DATABASE_URL"]); c=e.connect(); revision=c.execute(text("SELECT version_num FROM alembic_version")).scalar_one(); print(f"PostgreSQL alembic_version: {revision}"); assert revision == "0020", f"Expected Alembic head 0020, got {revision}"; c.close()'
+          python -c 'import os; from sqlalchemy import create_engine, text; e=create_engine(os.environ["EMP_DATABASE_URL"]); c=e.connect(); revision=c.execute(text("SELECT version_num FROM alembic_version")).scalar_one(); print(f"PostgreSQL alembic_version: {revision}"); assert revision == "0021", f"Expected Alembic head 0021, got {revision}"; c.close()'
       - run: cd backend && python -c "import app.main as m; import sys; print(m.__file__, len(m.app.openapi()['paths']), 'API paths'); print('sys.path[:3] =', sys.path[:3])"
       - run: cd backend && python -m pytest -ra
 
