@@ -1,4 +1,5 @@
 import { unstableSetRender, ConfigProvider, Result, Segmented, Button, Card, Flex } from "antd";
+import { AppstoreOutlined, AuditOutlined, BarChartOutlined, BookOutlined, CloudUploadOutlined, DashboardOutlined, DatabaseOutlined, FileTextOutlined, FundOutlined, ProjectOutlined, SafetyCertificateOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { ProLayout } from "@ant-design/pro-components";
 import { Refine } from "@refinedev/core";
 import routerProvider from "@refinedev/react-router";
@@ -11,7 +12,7 @@ import dataProvider from "./dataProvider";
 import { resources } from "./resources";
 import { IndicatorsPage } from "./IndicatorsPage";
 import { RegistersPage } from "./RegistersPage";
-import { SettingsPage } from "./SettingsPage";
+
 import { ValuePage } from "./ValuePage";
 import { MonitoringPage } from "./MonitoringPage";
 import { ProjectPage } from "./ProjectPage";
@@ -25,6 +26,7 @@ import { UsersPage } from "./UsersPage";
 import { ImportPage } from "./ImportPage";
 import { DashboardPage } from "./DashboardPage";
 import { ClubStandardsPage } from "./ClubStandardsPage";
+import { PortalSettingsPage } from "./PortalSettingsPage";
 
 // Ant Design 5's static APIs use the legacy ReactDOM renderer internally.
 // Bridge that renderer to React 19's createRoot API.
@@ -56,23 +58,31 @@ const queryClient = new QueryClient({
 // Navigation is presentation only. Authorization must always be enforced by the API.
 const MENUS = {
   org: [
-    { path: "/org/dashboard", name: "داشبورد" },
-    { path: "/club/standards", name: "استانداردهای انرژی" },
-    { path: "/org/projects", name: "پروژه‌ها" },
-    { path: "/org/standards", name: "استانداردها" },
-    { path: "/org/bills", name: "قبض‌ها" },
-    { path: "/org/bills/new", name: "ثبت قبض" },
-    { path: "/org/import", name: "ورود داده" },
-    { path: "/org/baseline", name: "برازش خط مبنا" },
-    { path: "/org/registers", name: "ثبت‌های انرژی" },
-    { path: "/org/baselines", name: "نسخه‌های خط مبنا" },
-    { path: "/org/monitoring", name: "پایش" },
-    { path: "/org/indicators", name: "شاخص‌ها" },
-    { path: "/org/value", name: "دفتر ارزش" },
+    { path: "/club", name: "باشگاه انرژی", icon: <ThunderboltOutlined /> },
+    { path: "/center", name: "مرکز انرژی", icon: <SafetyCertificateOutlined /> },
+    { path: "/org/dashboard", name: "داشبورد", icon: <DashboardOutlined /> },
+    { path: "/club/standards", name: "استانداردهای انرژی", icon: <BookOutlined /> },
+    { path: "/org/projects", name: "پرونده‌های پیاده‌سازی", icon: <ProjectOutlined /> },
+    { path: "/org/standards", name: "کاتالوگ استانداردها", icon: <AppstoreOutlined /> },
+    { path: "/org/bills", name: "قبض‌ها", icon: <FileTextOutlined /> },
+    { path: "/org/bills/new", name: "ثبت قبض", icon: <CloudUploadOutlined /> },
+    { path: "/org/import", name: "ورود داده", icon: <DatabaseOutlined /> },
+    { path: "/org/baseline", name: "برازش خط مبنا", icon: <FundOutlined /> },
+    { path: "/org/registers", name: "ثبت‌های انرژی", icon: <FileTextOutlined /> },
+    { path: "/org/baselines", name: "نسخه‌های خط مبنا", icon: <BarChartOutlined /> },
+    { path: "/org/monitoring", name: "پایش", icon: <AuditOutlined /> },
+    { path: "/org/indicators", name: "شاخص‌ها", icon: <BarChartOutlined /> },
+    { path: "/org/value", name: "دفتر ارزش", icon: <FundOutlined /> },
+    { path: "/org/users", name: "کاربران", icon: <TeamOutlined /> },
+    { path: "/org/settings", name: "تنظیمات باشگاه", icon: <SettingOutlined /> },
   ],
-  provider: [{ path: "/provider", name: "ارزیابی‌ها" }],
+  provider: [
+    { path: "/club", name: "باشگاه انرژی", icon: <ThunderboltOutlined /> },
+    { path: "/center", name: "مرکز انرژی", icon: <SafetyCertificateOutlined /> },
+    { path: "/center", name: "ارزیابی‌ها", icon: <AuditOutlined /> },
+    { path: "/center/settings", name: "تنظیمات مرکز", icon: <SettingOutlined /> },
+  ],
 };
-
 
 function LandingPage() {
   const navigate = useNavigate();
@@ -136,8 +146,9 @@ function Shell() {
         <Route path="/org/registers" element={<RegistersPage />} />
         <Route path="/org/baselines" element={<BaselineVersionsPage />} />
         <Route path="/org/baseline" element={<BaselinePage />} />
-        <Route path="/org/settings" element={<SettingsPage />} />
+        <Route path="/org/settings" element={<PortalSettingsPage portal="club" />} />
         <Route path="/org/import" element={<ImportPage />} />
+        <Route path="/center/settings" element={<PortalSettingsPage portal="center" />} />
         <Route path="/center" element={<Result title="مرکز انرژی" subTitle="محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها" />} />
         <Route path="/provider" element={<Navigate to="/center" replace />} />
         <Route path="/club" element={<Navigate to="/org/dashboard" replace />} />
