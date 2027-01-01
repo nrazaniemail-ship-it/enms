@@ -51,7 +51,13 @@ def test_the_role_is_really_subject_to_rls_and_every_tenant_table_is_covered(pg)
         pols = {r[0] for r in c.execute(text("SELECT tablename FROM pg_policies WHERE policyname = 'tenant_isolation'"))}
     expected = set(rls.tenant_tables(Base.metadata))
     assert expected and all(rows[t] == (True, True) for t in expected) and pols == expected
-    assert not any(rows[t][0] for t in rls.IDENTITY_TABLES)           # identity tables are intentionally outside (read pre-tenant)
+    assert not any(rows[t][0] for t in (rls.IDENTITY_TABLES - {"security_event"}))
+    assert rows["security_event"] == (True, True)
+    with eng.connect() as c:
+        event_policies = {r[0] for r in c.execute(text(
+            "SELECT policyname FROM pg_policies WHERE tablename = 'security_event'"
+        ))}
+    assert {"security_event_read", "security_event_ip_throttle", "security_event_insert", "security_event_update"} <= event_policies
 
 
 def test_a_forgotten_filter_cannot_leak_and_an_unbound_session_sees_nothing(pg):
