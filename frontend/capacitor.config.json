@@ -1,0 +1,8 @@
+{
+  "appId": "com.nemo.enms",
+  "appName": "Nemo",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
