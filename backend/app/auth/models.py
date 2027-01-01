@@ -22,6 +22,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     # username remains a compatibility/display alias for existing installations.
     username: Mapped[str] = mapped_column(String(64), unique=True)
+    display_name: Mapped[str | None] = mapped_column(String(120))
     email: Mapped[str | None] = mapped_column(String(254), nullable=True)
     pending_email: Mapped[str | None] = mapped_column(String(254))
     email_change_token_hash: Mapped[str | None] = mapped_column(String(64))
