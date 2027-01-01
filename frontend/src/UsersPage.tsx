@@ -103,7 +103,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         const record: UserRecord = {
           id: newId(), code: makeCode(portal, role, users), name: values.name.trim(),
           email: values.email.trim().toLowerCase(), phone: values.phone?.trim(),
-          role, roles: center ? (values.roles?.length ? values.roles : [role]) : [role],
+          role, roles: center ? Array.from(new Set([role, ...(values.roles ?? [])])) : [role],
           directoryType: values.directoryType, organization: values.organization,
           specialties: values.specialties ?? [], experienceYears: values.experienceYears,
           qualificationStatus: center ? "pending" : undefined, active: true,
@@ -114,7 +114,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         saveUsers(portal, users.map((u) => u.id === target.id ? {
           ...u, name: values.name.trim(), email: values.email.trim().toLowerCase(),
           phone: values.phone?.trim(), role: values.role,
-          roles: center ? (values.roles?.length ? values.roles : [values.role]) : [values.role],
+          roles: center ? Array.from(new Set([values.role, ...(values.roles ?? [])])) : [values.role],
           directoryType: values.directoryType, organization: values.organization,
           specialties: values.specialties ?? [], experienceYears: values.experienceYears,
           qualificationStatus: values.qualificationStatus, active: values.active ?? true,
@@ -273,7 +273,7 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
             {roleOptions.map(([code, label]) => {
               const active = person.roles.includes(code);
               return <Popconfirm key={code} title={active ? "این نقش لغو شود؟" : "این نقش افزوده شود؟"}
-                okText="تأیید" cancelText="انصراف" onConfirm={() => update((u) => ({
+                okText="تأیید" cancelText="انصراف" disabled={active && code === person.role} onConfirm={() => update((u) => ({
                   ...u, roles: active ? u.roles.filter((r) => r !== code) : [...u.roles, code],
                 }))}>
                 <Tag color={active ? "blue" : "default"} style={{ cursor: "pointer", padding: "5px 10px" }}>{active ? "✓ " : "+ "}{label}</Tag>
