@@ -4,13 +4,14 @@ import secrets
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.core import PORTAL_ROLES, Ctx, portal_admin, hasher, sha
 from app.auth.models import AuthSession, Membership, SecurityEvent, User, utcnow
+from app.auth.outbox import enqueue_auth_email
 from app.db import get_session
 
 router = APIRouter(prefix="/v1/users", tags=["users"])
@@ -18,7 +19,7 @@ router = APIRouter(prefix="/v1/users", tags=["users"])
 
 class NewUser(BaseModel):
     username: str = Field(pattern=r"^[A-Za-z0-9._@+-]{3,64}$")
-    email: str | None = Field(default=None, max_length=254)
+    email: EmailStr
     role: str
 
 
@@ -40,14 +41,15 @@ def _log(db, request, ctx, kind, target):
 
 
 def _out(u: User, m: Membership):
-    return {"id": u.id, "username": u.username, "email": u.email, "role": m.role, "portal": m.portal, "is_active": u.is_active, "must_change_password": u.must_change_password}
+    return {"id": u.id, "username": u.username, "email": u.email, "role": m.role, "portal": m.portal,
+            "is_active": u.is_active, "must_change_password": u.must_change_password}
 
 
 def _member(db, ctx, user_id):
     row = db.execute(select(User, Membership).join(Membership, Membership.user_id == User.id).where(
         User.id == user_id, Membership.tenant_id == ctx.session.tenant_id, Membership.portal == ctx.session.portal)).first()
     if row is None:
-        raise HTTPException(404, "not found")  # also for other tenants' users
+        raise HTTPException(404, "not found")
     return row
 
 
@@ -61,25 +63,25 @@ def list_users(ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_sessi
 @router.post("", status_code=201)
 def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
     _check_role(body.role, ctx.session.portal)
-    if body.email is not None and ("@" not in body.email or body.email.strip() != body.email):
-        raise HTTPException(422, "valid email is required")
+    activation_token = secrets.token_urlsafe(32)
+    email = str(body.email).strip().lower()
     try:
-        activation_token = secrets.token_urlsafe(32)
-        u = User(username=body.username.lower(), email=body.email.lower() if body.email else None, password_hash=hasher.hash(secrets.token_urlsafe(48)),
-                 must_change_password=False, recovery_token_hash=sha(activation_token),
-                 recovery_token_expires_at=utcnow() + timedelta(minutes=20), recovery_token_portal=ctx.session.portal,
-                 recovery_token_tenant_id=ctx.session.tenant_id)
+        u = User(username=body.username.lower(), email=email,
+                 password_hash=hasher.hash(secrets.token_urlsafe(48)), must_change_password=True,
+                 recovery_token_hash=sha(activation_token),
+                 recovery_token_expires_at=utcnow() + timedelta(minutes=20),
+                 recovery_token_portal=ctx.session.portal, recovery_token_tenant_id=ctx.session.tenant_id)
         db.add(u)
         db.flush()
         m = Membership(user_id=u.id, tenant_id=ctx.session.tenant_id, role=body.role, portal=ctx.session.portal)
         db.add(m)
+        enqueue_auth_email(db, email, activation_token, "activation", ctx.session.tenant_id)
         _log(db, request, ctx, "user_created", u.id)
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(409, "username unavailable")  # does not reveal which tenant owns it
-    return {**_out(u, m), "recovery_token": activation_token,
-            "expires_in_seconds": 1200, "single_use": True}
+        raise HTTPException(409, "username or email unavailable")
+    return {**_out(u, m), "activation_email_queued": True, "expires_in_seconds": 1200}
 
 
 @router.patch("/{user_id}")
@@ -93,7 +95,7 @@ def update_user(user_id: int, body: Patch, request: Request, ctx: Ctx = Depends(
         m.role = body.role
     if body.is_active is not None:
         u.is_active = body.is_active
-    if body.role or body.is_active is False:  # sessions must not outlive the privilege that created them
+    if body.role or body.is_active is False:
         db.execute(update(AuthSession).where(AuthSession.user_id == u.id, AuthSession.revoked_at.is_(None))
                    .values(revoked_at=utcnow()))
     _log(db, request, ctx, "user_updated", u.id)
@@ -104,9 +106,11 @@ def update_user(user_id: int, body: Patch, request: Request, ctx: Ctx = Depends(
 @router.post("/{user_id}/password/reset")
 def reset_password(user_id: int, request: Request, ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
     user, membership = _member(db, ctx, user_id)
+    if not user.email:
+        raise HTTPException(409, "user has no registered delivery email")
     token = secrets.token_urlsafe(32)
     user.password_hash = hasher.hash(secrets.token_urlsafe(48))
-    user.must_change_password = False
+    user.must_change_password = True
     user.recovery_token_hash = sha(token)
     user.recovery_token_expires_at = utcnow() + timedelta(minutes=20)
     user.recovery_token_portal, user.recovery_token_tenant_id = ctx.session.portal, ctx.session.tenant_id
@@ -115,29 +119,31 @@ def reset_password(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
     user.failed_count, user.locked_until = 0, None
     db.execute(update(AuthSession).where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))
                .values(revoked_at=utcnow()))
+    enqueue_auth_email(db, user.email, token, "recovery", ctx.session.tenant_id)
     _log(db, request, ctx, "password_recovery_grant_issued", user.id)
     db.commit()
-    return {"id": user.id, "username": user.username, "email": user.email, "portal": membership.portal,
-            "recovery_token": token, "expires_in_seconds": 1200, "single_use": True}
+    return {"id": user.id, "username": user.username, "portal": membership.portal,
+            "recovery_email_queued": True, "expires_in_seconds": 1200, "single_use": True}
 
 
 @router.post("/password/reset-all")
 def reset_all_passwords(request: Request, ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
     rows = db.scalars(select(User).join(Membership, Membership.user_id == User.id).where(
         Membership.tenant_id == ctx.session.tenant_id, Membership.portal == ctx.session.portal)).all()
-    grants = []
+    if any(not user.email for user in rows):
+        raise HTTPException(409, "all users must have a registered delivery email before bulk reset")
     now = utcnow()
     for user in rows:
         token = secrets.token_urlsafe(32)
         user.password_hash = hasher.hash(secrets.token_urlsafe(48))
-        user.must_change_password = False
+        user.must_change_password = True
         user.recovery_token_hash = sha(token)
         user.recovery_token_expires_at = now + timedelta(minutes=20)
         user.recovery_token_portal, user.recovery_token_tenant_id = ctx.session.portal, ctx.session.tenant_id
         user.mfa_enabled, user.mfa_secret_encrypted, user.mfa_last_counter = False, None, None
         user.mfa_pending_expires_at, user.recovery_code_hashes = None, []
         user.failed_count, user.locked_until = 0, None
-        grants.append({"id": user.id, "username": user.username, "email": user.email, "recovery_token": token})
+        enqueue_auth_email(db, user.email, token, "recovery", ctx.session.tenant_id)
     user_ids = [user.id for user in rows]
     if user_ids:
         db.execute(update(AuthSession).where(
@@ -146,4 +152,4 @@ def reset_all_passwords(request: Request, ctx: Ctx = Depends(portal_admin), db: 
     _log(db, request, ctx, "portal_recovery_grants_issued", ctx.user.id)
     db.commit()
     return {"reset_count": len(rows), "portal": ctx.session.portal,
-            "recovery_grants": grants, "expires_in_seconds": 1200, "single_use": True}
+            "recovery_emails_queued": len(rows), "expires_in_seconds": 1200, "single_use": True}
