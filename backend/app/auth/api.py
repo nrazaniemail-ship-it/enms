@@ -162,6 +162,7 @@ def mfa_start(body: MfaStart, request: Request, ctx: Ctx = Depends(current),
         raise HTTPException(409, "MFA is already enabled")
     secret = new_secret()
     user.mfa_secret_encrypted = encrypt_secret(secret)
+    user.mfa_pending_expires_at = utcnow() + timedelta(minutes=10)
     db.commit()
     issuer = "Nemo"
     label = f"{issuer}:{user.username}"
@@ -175,7 +176,9 @@ def mfa_start(body: MfaStart, request: Request, ctx: Ctx = Depends(current),
 def mfa_confirm(body: MfaProof, request: Request, ctx: Ctx = Depends(current),
                 db: Session = Depends(get_session)):
     user = db.get(User, ctx.user.id)
-    counter = matching_totp_counter(decrypt_secret(user.mfa_secret_encrypted), body.code) if user.mfa_secret_encrypted else None
+    counter = (matching_totp_counter(decrypt_secret(user.mfa_secret_encrypted), body.code)
+               if user.mfa_secret_encrypted and user.mfa_pending_expires_at and user.mfa_pending_expires_at > utcnow()
+               and not user.mfa_enabled else None)
     if counter is None:
         _event(db, request, "mfa_enrollment_failed", user.id)
         db.commit()
@@ -183,6 +186,7 @@ def mfa_confirm(body: MfaProof, request: Request, ctx: Ctx = Depends(current),
     codes = new_recovery_codes()
     user.mfa_enabled = True
     user.mfa_last_counter = counter
+    user.mfa_pending_expires_at = None
     user.recovery_code_hashes = hash_recovery_codes(codes)
     _event(db, request, "mfa_enabled", user.id)
     db.commit()
@@ -196,7 +200,7 @@ def mfa_disable(body: MfaProof, request: Request, response: Response, ctx: Ctx =
     counter = matching_totp_counter(decrypt_secret(user.mfa_secret_encrypted), body.code, last_counter=user.mfa_last_counter) if user.mfa_secret_encrypted else None
     if not user.mfa_enabled or counter is None:
         raise HTTPException(400, "invalid code")
-    user.mfa_enabled, user.mfa_secret_encrypted, user.recovery_code_hashes, user.mfa_last_counter = False, None, [], None
+    user.mfa_enabled, user.mfa_secret_encrypted, user.recovery_code_hashes, user.mfa_last_counter, user.mfa_pending_expires_at = False, None, [], None, None
     _end(db, request, response, ctx, "mfa_disabled")
 
 
@@ -223,6 +227,9 @@ def issue_recovery(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
         raise HTTPException(404, "not found")
     raw = secrets.token_urlsafe(32)
     user.recovery_token_hash = sha(raw)
+    # Admin-verified recovery also resets a lost second factor; the user must enroll again.
+    user.mfa_enabled, user.mfa_secret_encrypted, user.mfa_last_counter = False, None, None
+    user.mfa_pending_expires_at, user.recovery_code_hashes = None, []
     user.recovery_token_expires_at = utcnow() + timedelta(minutes=20)
     _revoke(db, user.id)
     _event(db, request, "admin_recovery_grant_issued", user.id, ctx.user.id)
