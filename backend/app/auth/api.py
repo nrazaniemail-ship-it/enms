@@ -43,9 +43,10 @@ class RecoveryRedeem(BaseModel):
     new_password: str = Field(min_length=12, max_length=256)
 
 
-def _event(db, request, kind, user_id=None, actor_id=None):
+def _event(db, request, kind, user_id=None, actor_id=None, portal=None, tenant_id=None):
     db.add(SecurityEvent(kind=kind, user_id=user_id, actor_id=actor_id,
-                         ip=request.client.host if request.client else None))
+                         ip=request.client.host if request.client else None,
+                         portal=portal, tenant_id=tenant_id))
 
 
 @router.post("/login")
@@ -62,7 +63,7 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
         SecurityEvent.kind == "login_failed", SecurityEvent.ip == ip,
         SecurityEvent.at > now - timedelta(minutes=cfg.lock_minutes)))
     if recent >= cfg.ip_max_failures:
-        _event(db, request, "login_throttled")
+        _event(db, request, "login_throttled", portal=body.portal)
         db.commit()
         raise HTTPException(429, "too many attempts")
     user = db.scalar(select(User).where(User.username == body.username.strip().lower()).with_for_update())
@@ -75,7 +76,7 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
             user.failed_count += 1
             if user.failed_count >= cfg.max_failures:
                 user.locked_until, user.failed_count = now + timedelta(minutes=cfg.lock_minutes), 0
-        _event(db, request, "login_failed", user.id if user else None)
+        _event(db, request, "login_failed", user.id if user else None, portal=body.portal, tenant_id=member.tenant_id if member else None)
         db.commit()
         raise HTTPException(401, "invalid credentials")
     if user.mfa_enabled:
@@ -88,9 +89,9 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
         elif body.recovery_code:
             valid = consume_recovery_code(user, body.recovery_code)
             if valid:
-                _event(db, request, "mfa_recovery_code_used", user.id)
+                _event(db, request, "mfa_recovery_code_used", user.id, portal=body.portal, tenant_id=member.tenant_id)
         if not valid:
-            _event(db, request, "mfa_challenge_failed", user.id)
+            _event(db, request, "mfa_challenge_failed", user.id, portal=body.portal, tenant_id=member.tenant_id)
             db.commit()
             raise HTTPException(401, "invalid credentials")
     user.failed_count, user.locked_until = 0, None
@@ -100,7 +101,7 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
     db.add(AuthSession(user_id=user.id, tenant_id=member.tenant_id, portal=member.portal,
                        token_hash=sha(token), csrf_hash=sha(csrf), expires_at=now + timedelta(seconds=ttl),
                        last_seen_at=now, last_ip=ip))
-    _event(db, request, "login_ok", user.id)
+    _event(db, request, "login_ok", user.id, portal=member.portal, tenant_id=member.tenant_id)
     db.commit()
     opts = dict(max_age=ttl, secure=cfg.cookie_secure, samesite=cfg.cookie_samesite)
     response.set_cookie(COOKIE, token, httponly=True, **opts)
@@ -125,7 +126,7 @@ def _revoke(db, user_id, only=None):
 
 def _end(db, request, response, ctx, kind, only=None):
     _revoke(db, ctx.user.id, only)
-    _event(db, request, kind, ctx.user.id)
+    _event(db, request, kind, ctx.user.id, portal=ctx.session.portal, tenant_id=ctx.session.tenant_id)
     db.commit()
     response.delete_cookie(COOKIE)
     response.delete_cookie(CSRF_COOKIE)
@@ -167,7 +168,7 @@ def mfa_start(body: MfaStart, request: Request, ctx: Ctx = Depends(current),
     issuer = "Nemo"
     label = f"{issuer}:{user.username}"
     uri = f"otpauth://totp/{label}?secret={secret}&issuer={issuer}&algorithm=SHA1&digits=6&period=30"
-    _event(db, request, "mfa_enrollment_started", user.id)
+    _event(db, request, "mfa_enrollment_started", user.id, portal=ctx.session.portal, tenant_id=ctx.session.tenant_id)
     db.commit()
     return {"otpauth_uri": uri, "manual_secret": secret, "expires_in_seconds": 600}
 
@@ -180,7 +181,7 @@ def mfa_confirm(body: MfaProof, request: Request, ctx: Ctx = Depends(current),
                if user.mfa_secret_encrypted and user.mfa_pending_expires_at and user.mfa_pending_expires_at > utcnow()
                and not user.mfa_enabled else None)
     if counter is None:
-        _event(db, request, "mfa_enrollment_failed", user.id)
+        _event(db, request, "mfa_enrollment_failed", user.id, portal=ctx.session.portal, tenant_id=ctx.session.tenant_id)
         db.commit()
         raise HTTPException(400, "invalid code")
     codes = new_recovery_codes()
@@ -188,7 +189,7 @@ def mfa_confirm(body: MfaProof, request: Request, ctx: Ctx = Depends(current),
     user.mfa_last_counter = counter
     user.mfa_pending_expires_at = None
     user.recovery_code_hashes = hash_recovery_codes(codes)
-    _event(db, request, "mfa_enabled", user.id)
+    _event(db, request, "mfa_enabled", user.id, portal=ctx.session.portal, tenant_id=ctx.session.tenant_id)
     db.commit()
     return {"enabled": True, "recovery_codes": codes}
 
@@ -210,11 +211,12 @@ def mfa_disable(body: MfaProof, request: Request, response: Response, ctx: Ctx =
 def security_events(ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
     rows = db.execute(
         select(SecurityEvent).join(Membership, Membership.user_id == SecurityEvent.user_id)
-        .where(Membership.tenant_id == ctx.session.tenant_id, Membership.portal == ctx.session.portal)
+        .where(SecurityEvent.tenant_id == ctx.session.tenant_id, SecurityEvent.portal == ctx.session.portal,
+               Membership.tenant_id == ctx.session.tenant_id, Membership.portal == ctx.session.portal)
         .order_by(SecurityEvent.at.desc()).limit(100)
     ).scalars().unique().all()
     return [{"id": row.id, "kind": row.kind, "user_id": row.user_id,
-             "actor_id": row.actor_id, "at": row.at.isoformat(), "ip": row.ip} for row in rows]
+             "actor_id": row.actor_id, "at": row.at.isoformat(), "ip": row.ip, "portal": row.portal} for row in rows]
 
 
 @router.post("/recovery/admin-issue/{user_id}")
@@ -234,7 +236,7 @@ def issue_recovery(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
     user.mfa_pending_expires_at, user.recovery_code_hashes = None, []
     user.recovery_token_expires_at = utcnow() + timedelta(minutes=20)
     _revoke(db, user.id)
-    _event(db, request, "admin_recovery_grant_issued", user.id, ctx.user.id)
+    _event(db, request, "admin_recovery_grant_issued", user.id, ctx.user.id, ctx.session.portal, ctx.session.tenant_id)
     db.commit()
     return {"recovery_token": raw, "expires_in_seconds": 1200, "single_use": True}
 
