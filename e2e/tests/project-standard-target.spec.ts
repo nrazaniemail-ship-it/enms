@@ -6,6 +6,7 @@ test("new project selects ISO 50001 and displays the created project", async ({ 
     id: number;
     name: string;
     standard: string;
+    supply_chain_position: string;
     edition: string;
     goal: string;
     target_date: string | null;
