@@ -44,9 +44,13 @@ class RecoveryRedeem(BaseModel):
 
 
 def _event(db, request, kind, user_id=None, actor_id=None, portal=None, tenant_id=None):
+    ip = request.client.host if request.client else None
+    # INSERT ... RETURNING is subject to SELECT RLS too. Bind the source IP so
+    # tenant-less pre-auth events are visible only to this request's IP-scoped policy.
+    if ip and db.bind and db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT set_config('app.client_ip', :ip, true)"), {"ip": ip})
     db.add(SecurityEvent(kind=kind, user_id=user_id, actor_id=actor_id,
-                         ip=request.client.host if request.client else None,
-                         portal=portal, tenant_id=tenant_id))
+                         ip=ip, portal=portal, tenant_id=tenant_id))
 
 
 @router.post("/login")
