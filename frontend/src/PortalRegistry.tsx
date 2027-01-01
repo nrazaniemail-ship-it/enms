@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  AppstoreOutlined, AuditOutlined, BarChartOutlined, BookOutlined, CloudUploadOutlined,
+  AppstoreOutlined, AuditOutlined, BarChartOutlined, CloudUploadOutlined,
   DashboardOutlined, DatabaseOutlined, FileTextOutlined, FundOutlined, ProjectOutlined,
   SafetyCertificateOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined,
 } from "@ant-design/icons";
@@ -20,7 +20,6 @@ import { BillsPage } from "./BillsPage";
 import { UsersPage } from "./UsersPage";
 import { ImportPage } from "./ImportPage";
 import { DashboardPage } from "./DashboardPage";
-import { ClubStandardsPage } from "./ClubStandardsPage";
 import { PortalSettingsPage } from "./PortalSettingsPage";
 
 export type PortalId = "center" | "club";
@@ -63,8 +62,8 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
     settingsKey: "nemo:club:settings",
     routes: [
       { path: "/org/dashboard", element: <DashboardPage />, label: "داشبورد", icon: <DashboardOutlined />, menu: true },
-      { path: "/club/standards", element: <ClubStandardsPage />, label: "استانداردهای انرژی", icon: <BookOutlined />, menu: true },
-      { path: "/club/standards/:slug", element: <ClubStandardsPage /> },
+      { path: "/club/standards", element: <Navigate to="/org/standards" replace /> },
+      { path: "/club/standards/:slug", element: <Navigate to="/org/standards" replace /> },
       { path: "/org/projects/:id", element: <ProjectPage /> },
       { path: "/org/projects", element: <ProjectsPage />, label: "پرونده‌های پیاده‌سازی", icon: <ProjectOutlined />, menu: true },
       { path: "/org/standards", element: <StandardsPage />, label: "کاتالوگ استانداردها", icon: <AppstoreOutlined />, menu: true },
