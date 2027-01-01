@@ -18,12 +18,10 @@ async function createAndEditProfile(
   await dialog.getByLabel("نام و نام خانوادگی").fill(originalName);
   await dialog.getByLabel("ایمیل (نام کاربری ورود)").fill(email);
 
-  // Ant Design Select exposes its options through a popup portal. Use the
-  // keyboard to choose the first valid role without coupling to popup markup.
-  const roleSelect = dialog.getByRole("combobox").first();
-  await roleSelect.click();
-  await roleSelect.press("ArrowDown");
-  await roleSelect.press("Enter");
+  // Select the first valid role through Ant Design's stable component classes.
+  await dialog.locator(".ant-select-selector").first().click();
+  await expect(page.locator(".ant-select-item-option").first()).toBeVisible();
+  await page.locator(".ant-select-item-option").first().click();
   await expect(dialog.locator(".ant-select-selection-item").first()).not.toBeEmpty();
 
   if (portal === "club") {
