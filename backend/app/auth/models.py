@@ -29,6 +29,8 @@ class User(Base):
     recovery_code_hashes: Mapped[list] = mapped_column(JSON, default=list)
     recovery_token_hash: Mapped[str | None] = mapped_column(String(64))
     recovery_token_expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    recovery_token_portal: Mapped[str | None] = mapped_column(String(16))
+    recovery_token_tenant_id: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class Membership(Base):
