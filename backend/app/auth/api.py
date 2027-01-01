@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import re
 import secrets
 import uuid
 from datetime import timedelta
@@ -48,6 +49,23 @@ class MfaStart(BaseModel):
 
 class MfaProof(BaseModel):
     code: str = Field(min_length=6, max_length=64)
+
+
+class EmailChangeRequest(BaseModel):
+    new_email: str = Field(min_length=5, max_length=254)
+    current_password: str = Field(max_length=256)
+
+    @field_validator("new_email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", normalized):
+            raise ValueError("valid email is required")
+        return normalized
+
+
+class EmailChangeConfirm(BaseModel):
+    token: str = Field(min_length=32, max_length=128)
 
 
 class RecoveryRequest(BaseModel):
@@ -325,6 +343,48 @@ def issue_recovery(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
     _event(db, request, "admin_recovery_grant_issued", user.id, ctx.user.id, ctx.session.portal, ctx.session.tenant_id)
     db.commit()
     return {"email_queued": True, "expires_in_seconds": 1200, "single_use": True}
+
+
+@router.post("/email/change/request")
+def request_email_change(body: EmailChangeRequest, request: Request,
+                         ctx: Ctx = Depends(current), db: Session = Depends(get_session)):
+    user = db.get(User, ctx.user.id)
+    if not verify(user.password_hash, body.current_password):
+        raise HTTPException(400, "wrong current password")
+    if body.new_email == (user.email or "").lower():
+        raise HTTPException(409, "email is already registered")
+    if db.scalar(select(User.id).where((User.email == body.new_email) | (User.pending_email == body.new_email),
+                                       User.id != user.id)):
+        raise HTTPException(409, "email is unavailable")
+    token = secrets.token_urlsafe(32)
+    user.pending_email = body.new_email
+    user.email_change_token_hash = sha(token)
+    user.email_change_expires_at = utcnow() + timedelta(minutes=20)
+    enqueue_auth_email(db, body.new_email, token, "email_change", ctx.session.tenant_id)
+    _event(db, request, "email_change_requested", user.id,
+           portal=ctx.session.portal, tenant_id=ctx.session.tenant_id)
+    db.commit()
+    return {"verification_email_queued": True, "expires_in_seconds": 1200}
+
+
+@router.post("/email/change/confirm", status_code=204)
+def confirm_email_change(body: EmailChangeConfirm, request: Request, db: Session = Depends(get_session)):
+    user = db.scalar(select(User).where(User.email_change_token_hash == sha(body.token)).with_for_update())
+    if (not user or not user.pending_email or not user.email_change_expires_at
+            or user.email_change_expires_at <= utcnow()):
+        _event(db, request, "email_change_failed", user.id if user else None)
+        db.commit()
+        raise HTTPException(400, "invalid or expired email verification")
+    if db.scalar(select(User.id).where(User.email == user.pending_email, User.id != user.id)):
+        raise HTTPException(409, "email is unavailable")
+    membership = db.scalar(select(Membership).where(Membership.user_id == user.id).order_by(Membership.id))
+    user.email = user.pending_email
+    user.pending_email, user.email_change_token_hash, user.email_change_expires_at = None, None, None
+    _event(db, request, "email_changed", user.id,
+           portal=membership.portal if membership else None,
+           tenant_id=membership.tenant_id if membership else None)
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.post("/recovery/request")
