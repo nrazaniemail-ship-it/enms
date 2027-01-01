@@ -7,7 +7,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.auth.advanced_security import (consume_recovery_code, decrypt_secret, encrypt_secret,
-                                        hash_recovery_codes, matching_totp_counter, new_recovery_codes, new_secret, totp, verify_totp)
+                                        hash_recovery_codes, matching_totp_counter, new_recovery_codes, new_secret)
 from app.auth.core import COOKIE, CSRF_COOKIE, Ctx, current, hasher, portal_admin, sha, verify
 from app.auth.models import AuthSession, Membership, SecurityEvent, User, utcnow
 from app.config import get_settings
@@ -91,9 +91,14 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
             if valid:
                 _event(db, request, "mfa_recovery_code_used", user.id, portal=body.portal, tenant_id=member.tenant_id)
         if not valid:
+            user.failed_count += 1
+            if user.failed_count >= cfg.max_failures:
+                user.locked_until, user.failed_count = now + timedelta(minutes=cfg.lock_minutes), 0
+            _event(db, request, "login_failed", user.id, portal=body.portal, tenant_id=member.tenant_id)
             _event(db, request, "mfa_challenge_failed", user.id, portal=body.portal, tenant_id=member.tenant_id)
             db.commit()
             raise HTTPException(401, "invalid credentials")
+        _event(db, request, "mfa_challenge_success", user.id, portal=body.portal, tenant_id=member.tenant_id)
     user.failed_count, user.locked_until = 0, None
     token = secrets.token_urlsafe(32)
     csrf = sha("nemo-csrf:" + token)
