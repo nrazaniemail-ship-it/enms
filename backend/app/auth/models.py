@@ -14,6 +14,7 @@ def utcnow() -> datetime:
 
 class User(Base):
     __tablename__ = "app_user"
+    __table_args__ = (Index("ix_app_user_recovery_token", "recovery_token_hash"),)
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(64), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
@@ -67,6 +68,7 @@ class SecurityEvent(Base):
     __tablename__ = "security_event"
     __table_args__ = (
         Index("ix_security_event_kind_at", "kind", "at"),
+        Index("ix_security_event_portal_tenant_at", "portal", "tenant_id", "at"),
         Index("ix_security_event_user_at", "user_id", "at"),
         Index("ix_security_event_ip_kind_at", "ip", "kind", "at"),
     )
@@ -75,4 +77,6 @@ class SecurityEvent(Base):
     user_id: Mapped[int | None] = mapped_column(BigInteger)
     actor_id: Mapped[int | None] = mapped_column(BigInteger)
     ip: Mapped[str | None] = mapped_column(String(64), index=True)
+    portal: Mapped[str | None] = mapped_column(String(16))
+    tenant_id: Mapped[int | None] = mapped_column(BigInteger)
     at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
