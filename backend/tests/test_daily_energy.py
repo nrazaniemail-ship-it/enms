@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from tests.test_enpi_import_api import H, client
 
 
-def _meter():
+def _meter(client):
     b = client.post("/v1/enpi/boundaries", headers=H,
                     data={"code": "DAILY-SITE", "name": "سایت آزمون", "carriers": "electricity"})
     assert b.status_code == 201
@@ -19,8 +19,8 @@ def _meter():
     return meter_id
 
 
-def test_daily_reading_and_missing_alert_lifecycle():
-    meter_id = _meter()
+def test_daily_reading_and_missing_alert_lifecycle(client):
+    meter_id = _meter(client)
     first = client.post("/v1/daily-energy/alerts/evaluate", headers=H)
     assert first.status_code == 200
     assert first.json()["created"] >= 1
@@ -44,8 +44,8 @@ def test_daily_reading_and_missing_alert_lifecycle():
         "value": "1250.50", "unit": "kWh"}).status_code == 409
 
 
-def test_daily_meter_and_reading_are_tenant_isolated():
-    meter_id = _meter()
+def test_daily_meter_and_reading_are_tenant_isolated(client):
+    meter_id = _meter(client)
     other = {"X-Tenant-ID": "2"}
     assert client.get("/v1/daily-energy/meters", headers=other).json() == []
     assert client.post("/v1/daily-energy/readings", headers=other, json={
