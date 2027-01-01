@@ -160,8 +160,8 @@ createRoot(document.getElementById("root")!).render(
       >
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/center" element={<Shell />} />
-          <Route path="/club" element={<Shell />} />
+          <Route path="/center/*" element={<Shell />} />
+          <Route path="/club/*" element={<Shell />} />
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
