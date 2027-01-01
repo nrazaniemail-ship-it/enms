@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "frontend/**"
+      - "backend/**"
       - "e2e/**"
       - ".github/workflows/e2e-project-creation.yml"
   push:
