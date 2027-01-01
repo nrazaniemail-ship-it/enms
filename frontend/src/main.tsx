@@ -11,7 +11,6 @@ import dataProvider from "./dataProvider";
 import { resources } from "./resources";
 import { IndicatorsPage } from "./IndicatorsPage";
 import { RegistersPage } from "./RegistersPage";
-import { SettingsPage } from "./SettingsPage";
 import { ValuePage } from "./ValuePage";
 import { MonitoringPage } from "./MonitoringPage";
 import { ProjectPage } from "./ProjectPage";
