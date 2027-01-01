@@ -1,7 +1,7 @@
 """Native identity tables. All timestamps are naive UTC. Raw passwords/tokens are never stored."""
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -25,7 +25,10 @@ class User(Base):
 
 class Membership(Base):
     __tablename__ = "membership"
-    __table_args__ = (UniqueConstraint("user_id", "tenant_id"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "tenant_id"),
+        Index("ix_membership_portal_tenant", "portal", "tenant_id"),
+    )
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), index=True)
     tenant_id: Mapped[int] = mapped_column(BigInteger)
@@ -35,6 +38,7 @@ class Membership(Base):
 
 class AuthSession(Base):
     __tablename__ = "auth_session"
+    __table_args__ = (Index("ix_auth_session_portal", "portal"),)
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), index=True)
     tenant_id: Mapped[int] = mapped_column(BigInteger)
