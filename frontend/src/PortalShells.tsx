@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { ConfigProvider, Segmented, theme } from "antd";
+import { Button, ConfigProvider, Modal, Segmented, theme } from "antd";
 import { ProLayout } from "@ant-design/pro-components";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { PORTAL_REGISTRY, getPortalMenu, type PortalDefinition } from "./PortalRegistry";
 import { useCenterPortal, useClubPortal } from "./PortalContexts";
 
-type PortalPreferences = { startCollapsed?: boolean; theme?: "light" | "dark" | "system"; fontSize?: number; density?: "compact" | "comfortable"; palette?: string; fontFamily?: string; menuLayout?: "side" | "top" };
+type PortalPreferences = { startCollapsed?: boolean; theme?: "light" | "dark" | "system"; fontSize?: number; density?: "compact" | "comfortable"; palette?: string; fontFamily?: string; menuLayout?: "side" | "top"; showBook?: boolean; showGuide?: boolean; floatingSide?: "left" | "right" };
 function readPreferences(key: string): PortalPreferences {
   try { return JSON.parse(localStorage.getItem(key) ?? "{}") as PortalPreferences; }
   catch { return {}; }
@@ -59,6 +59,14 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
         <Segmented key="portal-switch" value={portal.id}
           options={[{ label: "باشگاه انرژی", value: "club" }, { label: "مرکز انرژی", value: "center" }]}
           onChange={(value) => navigate(value === "center" ? "/center" : "/club")} />,
+        ...(preferences.showBook ? [<Button key="guidebook" size="small" style={{position:"fixed",bottom:76,[preferences.floatingSide === "right" ? "right" : "left"]:16,zIndex:1000}}
+          onClick={() => Modal.info({title:"کتابچه راهنمای نمو",content: portal.id === "center"
+            ? "مرکز انرژی برای دریافت درخواست، ارزیابی اظهارنامه و شواهد، مدیریت ارزیابان و ثبت تصمیم مستقل ارزیابی استفاده می‌شود."
+            : "باشگاه انرژی برای پیاده‌سازی استانداردها، ثبت داده‌های انرژی، تعریف شاخص و خط مبنا و پیگیری اقدامات بهبود استفاده می‌شود."})}>کتابچه راهنما</Button>] : []),
+        ...(preferences.showGuide ? [<Button key="quickguide" size="small" type="primary" style={{position:"fixed",bottom:28,[preferences.floatingSide === "right" ? "right" : "left"]:16,zIndex:1000}}
+          onClick={() => Modal.info({title:"راهنمای سریع",content: portal.id === "center"
+            ? "۱. پرونده ارزیابی را انتخاب کنید. ۲. اظهارنامه و شواهد را بررسی کنید. ۳. یافته‌ها و بازبینی فنی را ثبت کنید. ۴. تصمیم را در گردش‌کار مستقل ثبت کنید."
+            : "۱. پروژه استاندارد را ایجاد کنید. ۲. جایگاه زنجیره فولاد و دامنه را تعیین کنید. ۳. داده‌های انرژی و تولید را ثبت کنید. ۴. شاخص، خط مبنا و اقدامات بهبود را پیگیری کنید."})}>راهنمای سریع</Button>] : []),
       ]}
     >
       <Routes>
