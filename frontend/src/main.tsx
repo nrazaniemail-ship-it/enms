@@ -115,7 +115,7 @@ function Shell() {
   const navigate = useNavigate();
   const portal = pathname.startsWith("/center") || pathname.startsWith("/provider") ? "provider" : "org";
   const readPortalPreferences = () => {
-    try { return JSON.parse(localStorage.getItem(portal === "provider" ? "nemo:center:settings" : "nemo:club:settings") ?? "{}") as { startCollapsed?: boolean; theme?: string; fontSize?: number }; }
+    try { return JSON.parse(localStorage.getItem(portal === "provider" ? "nemo:center:settings" : "nemo:club:settings") ?? "{}") as { startCollapsed?: boolean; theme?: string; fontSize?: number; density?: string }; }
     catch { return {}; }
   };
   const [collapsed, setCollapsed] = useState(() => Boolean(readPortalPreferences().startCollapsed));
@@ -125,7 +125,7 @@ function Shell() {
   return (
     <ConfigProvider theme={{
       algorithm: preferences.theme === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm,
-      token: { fontSize: preferences.fontSize ?? 14 },
+      token: { fontSize: preferences.fontSize ?? 14, lineHeight: preferences.density === "compact" ? 1.35 : 1.5715 },
     }}>
     <ProLayout
       collapsed={collapsed}
