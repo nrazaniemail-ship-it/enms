@@ -150,7 +150,7 @@ def test_portal_bulk_reset_is_tenant_and_portal_scoped(auth):
     db.expire_all()
     for user_id in (admin_user.id, club_user.id):
         user = db.get(User, user_id)
-        assert user.must_change_password is False
+        assert user.must_change_password is True
         assert not core.verify(user.password_hash, PW)
         assert not core.verify(user.password_hash, "1567")
         assert user.recovery_token_hash is not None
@@ -159,7 +159,7 @@ def test_portal_bulk_reset_is_tenant_and_portal_scoped(auth):
         assert user.must_change_password is False
         assert core.verify(user.password_hash, PW)
     dual = db.get(User, dual_portal_user.id)
-    assert dual.must_change_password is False
+    assert dual.must_change_password is True
     assert not core.verify(dual.password_hash, PW)
     assert dual.recovery_token_hash is not None
     # The affected account's Center session is also revoked because credentials are global per user.
