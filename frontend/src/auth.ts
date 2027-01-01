@@ -1,5 +1,5 @@
 import type { AuthProvider } from "@refinedev/core";
-import { API_CONFIGURED, api } from "./api";
+import { API_CONFIGURED, api, setCsrfToken } from "./api";
 
 export interface NemoIdentity {
   id: string;
@@ -15,7 +15,8 @@ async function readIdentity(): Promise<NemoIdentity | null> {
   const response = await api("/v1/auth/me");
   if (response.status === 401) return null;
   if (!response.ok) throw new Error("دریافت هویت ناموفق بود (" + response.status + ")");
-  const data = await response.json() as Omit<NemoIdentity, "id">;
+  const data = await response.json() as Omit<NemoIdentity, "id"> & { csrf_token?: string };
+  setCsrfToken(data.csrf_token ?? "");
   return { ...data, id: data.username };
 }
 
