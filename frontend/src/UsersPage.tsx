@@ -95,7 +95,7 @@ function makeCode(portal: Portal, role: string, users: UserRecord[], roles: stri
   const used = new Set(users.map((u) => u.code));
   let max = 0;
   for (const code of used) {
-    const match = code.match(/^([A-Z]+)-(\\d+)$/);
+    const match = code.match(/^([A-Z]+)-(\d+)$/);
     if (match?.[1] === prefix) max = Math.max(max, Number(match[2]));
   }
   let number = max + 1;
