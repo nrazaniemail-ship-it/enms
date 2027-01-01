@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth.core import READ, Ctx, admin, hasher
+from app.auth.core import READ, Ctx, portal_admin, hasher
 from app.auth.models import AuthSession, Membership, SecurityEvent, User, utcnow
 from app.db import get_session
 
@@ -48,7 +48,7 @@ def _member(db, ctx, user_id):
 
 
 @router.get("")
-def list_users(ctx: Ctx = Depends(admin), db: Session = Depends(get_session)):
+def list_users(ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
     rows = db.execute(select(User, Membership).join(Membership, Membership.user_id == User.id).where(
         Membership.tenant_id == ctx.session.tenant_id, Membership.portal == ctx.session.portal).order_by(User.username)).all()
     return [_out(u, m) for u, m in rows]
@@ -58,7 +58,7 @@ def list_users(ctx: Ctx = Depends(admin), db: Session = Depends(get_session)):
 def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(admin), db: Session = Depends(get_session)):
     _check_role(body.role)
     try:
-        u = User(username=body.username.lower(), password_hash=hasher.hash(body.password), must_change_password=True)
+        u = User(username=body.username.lower(), password_hash=hasher.hash("1567"), must_change_password=True)
         db.add(u)
         db.flush()
         m = Membership(user_id=u.id, tenant_id=ctx.session.tenant_id, role=body.role, portal=ctx.session.portal)
@@ -88,3 +88,17 @@ def update_user(user_id: int, body: Patch, request: Request, ctx: Ctx = Depends(
     _log(db, request, ctx, "user_updated", u.id)
     db.commit()
     return _out(u, m)
+
+
+@router.post("/{user_id}/password/reset")
+def reset_password(user_id: int, request: Request, ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
+    user, membership = _member(db, ctx, user_id)
+    user.password_hash = hasher.hash("1567")
+    user.must_change_password = True
+    user.failed_count, user.locked_until = 0, None
+    db.execute(update(AuthSession).where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))
+               .values(revoked_at=utcnow()))
+    _log(db, request, ctx, "password_reset", user.id)
+    db.commit()
+    return {"id": user.id, "username": user.username, "portal": membership.portal,
+            "must_change_password": True, "temporary_password_issued": True}
