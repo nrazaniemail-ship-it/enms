@@ -6,6 +6,7 @@ revision, down_revision, branch_labels, depends_on = "0023", "0022", None, None
 
 
 def upgrade():
+    op.add_column("app_user", sa.Column("display_name", sa.String(120), nullable=True))
     op.add_column("app_user", sa.Column("pending_email", sa.String(254), nullable=True))
     op.add_column("app_user", sa.Column("email_change_token_hash", sa.String(64), nullable=True))
     op.add_column("app_user", sa.Column("email_change_expires_at", sa.DateTime(), nullable=True))
@@ -46,6 +47,7 @@ def upgrade():
 def downgrade():
     op.drop_index("uq_app_user_pending_email", table_name="app_user")
     op.drop_column("app_user", "email_change_expires_at")
+    op.drop_column("app_user", "display_name")
     op.drop_column("app_user", "email_change_token_hash")
     op.drop_column("app_user", "pending_email")
     op.drop_index("ix_auth_login_bucket_blocked", table_name="auth_login_bucket")
