@@ -12,7 +12,11 @@ export const ROLES: Record<string, string> = {
 };
 const JSON_H = { "Content-Type": "application/json" };
 
-const roleMatrix = Object.entries(ROLES).map(([role, label]) => ({\n  role, label, read: true, write: ["admin", "energy_manager", "plant_engineer"].includes(role), approve: ["admin", "energy_manager"].includes(role),\n}));\n\nexport function UsersPage({ portal = "club" }: { portal?: "club" | "center" }) {
+const roleMatrix = Object.entries(ROLES).map(([role, label]) => ({
+  role, label, read: true, write: ["admin", "energy_manager", "plant_engineer"].includes(role), approve: ["admin", "energy_manager"].includes(role),
+}));
+
+export function UsersPage({ portal = "club" }: { portal?: "club" | "center" }) {
   const table = useRef<ActionType | undefined>(undefined);
   const patch = async (id: number, body: object) => {
     const res = await api(`/v1/users/${id}`, { method: "PATCH", headers: JSON_H, body: JSON.stringify(body) });
