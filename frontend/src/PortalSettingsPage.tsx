@@ -95,7 +95,12 @@ function AppearanceTab({ portal, value, update }: { portal: Portal; value: Prefe
         <Switch checked={!!value.showGuide} onChange={v=>set("showGuide",v)}/> نمایش راهنمای سریع
         <Radio.Group value={value.floatingSide ?? "left"} onChange={e=>set("floatingSide",e.target.value)} optionType="button" options={[{value:"left",label:"چپ"},{value:"right",label:"راست"}]}/>
         <Radio.Group value={value.menuLayout ?? "side"} onChange={e=>set("menuLayout",e.target.value)} optionType="button" options={[{value:"side",label:"منوی عمودی"},{value:"top",label:"منوی بالا"}]}/>
-        <Radio.Group value={value.dashboardStyle ?? "cards"} onChange={e=>set("dashboardStyle",e.target.value)} optionType="button" options={[{value:"cards",label:"کارت‌ها"},{value:"compact",label:"فشرده"},{value:"analytics",label:"تحلیلی"}]}/>
+        <Radio.Group value={value.dashboardStyle ?? "cards"} onChange={e=>set("dashboardStyle",e.target.value)} optionType="button" optionType="button" options={[{value:"cards",label:"کارت‌محور"},{value:"compact",label:"فشرده"},{value:"analytics",label:"تحلیلی"}]}/>
+      <Row gutter={12} style={{ marginTop: 12 }}>
+        <Col xs={24} md={8}><Card size="small" className={value.dashboardStyle === "cards" || !value.dashboardStyle ? "dashboard-theme-preview selected" : "dashboard-theme-preview"}><div className="preview-cards"><i/><i/><i/></div><Typography.Text strong>کارت‌محور</Typography.Text><Typography.Text type="secondary">کارت‌های شاخص و دسترسی سریع</Typography.Text></Card></Col>
+        <Col xs={24} md={8}><Card size="small" className={value.dashboardStyle === "compact" ? "dashboard-theme-preview selected" : "dashboard-theme-preview"}><div className="preview-compact"><i/><i/><i/><i/></div><Typography.Text strong>فشرده</Typography.Text><Typography.Text type="secondary">تراکم بیشتر و مرور سریع</Typography.Text></Card></Col>
+        <Col xs={24} md={8}><Card size="small" className={value.dashboardStyle === "analytics" ? "dashboard-theme-preview selected" : "dashboard-theme-preview"}><div className="preview-analytics"><i/><i/><i/></div><Typography.Text strong>تحلیلی</Typography.Text><Typography.Text type="secondary">تمرکز بر تحلیل و روندها</Typography.Text></Card></Col>
+      </Row>
       </Space>
     </Card>
   </Space>;
