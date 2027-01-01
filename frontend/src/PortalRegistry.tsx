@@ -63,8 +63,10 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
     settingsKey: "nemo:club:settings",
     routes: [
       { path: "/org/dashboard", element: <DashboardPage />, label: "داشبورد", icon: <DashboardOutlined />, menu: true },
-      { path: "/club/standards", element: <ClubStandardsPage />, label: "استانداردهای انرژی", icon: <BookOutlined />, menu: true },
-      { path: "/club/standards/:slug", element: <ClubStandardsPage /> },
+      { path: "/org/club-standards", element: <ClubStandardsPage />, label: "استانداردهای انرژی", icon: <BookOutlined />, menu: true },
+      { path: "/org/club-standards/:slug", element: <ClubStandardsPage /> },
+      { path: "/club/standards", element: <Navigate to="/org/club-standards" replace /> },
+      { path: "/club/standards/:slug", element: <Navigate to="/org/club-standards" replace /> },
       { path: "/org/projects/:id", element: <ProjectPage /> },
       { path: "/org/projects", element: <ProjectsPage />, label: "پرونده‌های پیاده‌سازی", icon: <ProjectOutlined />, menu: true },
       { path: "/org/standards", element: <StandardsPage />, label: "کاتالوگ استانداردها", icon: <AppstoreOutlined />, menu: true },
