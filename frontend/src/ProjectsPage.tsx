@@ -96,7 +96,7 @@ export function ProjectsPage() {
               fieldProps={{ onChange: (v: string) => setSlug(v), showSearch: true, optionFilterProp: "label", loading: standardsLoading }}
               options={stds.map((s) => ({ value: s.slug, disabled: !s.path_available,
                 label: `${s.code} — ${s.edition}${s.path_level === "starter" ? " · بسته آغازین" : s.path_level === "detailed" ? " · بسته تفصیلی" : s.path_available ? " · بسته اجرایی" : " · بدون مسیر اجرایی"}` }))} />
-            <ProFormSelect name="supply_chain_position" label="جایگاه در زنجیره تأمین" rules={[{ required: true, message: "جایگاه فعالیت را انتخاب کنید" }]} showSearch optionFilterProp="label" options={STEEL_CHAIN_OPTIONS.map(([value, label]) => ({ value, label }))} />
+            <ProFormSelect name="supply_chain_position" label="جایگاه در زنجیره تأمین" rules={[{ required: true, message: "جایگاه فعالیت را انتخاب کنید" }]} fieldProps={{ showSearch: true, optionFilterProp: "label" }} options={STEEL_CHAIN_OPTIONS.map(([value, label]) => ({ value, label }))} />
             <ProFormSelect name="goal" label="هدف" rules={[{ required: true }]}
               extra={chosen && !chosen.certifiable ? "این استاندارد گواهی‌پذیر نیست؛ فقط پیاده‌سازی." : undefined}
               options={[{ value: "implementation", label: "پیاده‌سازی" },
