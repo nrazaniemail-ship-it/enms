@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -34,7 +34,7 @@ class MeterSubmissionSchedule(Base):
     due_time: Mapped[str] = mapped_column(String(5))  # local HH:MM on the due day
     due_after_days: Mapped[int] = mapped_column(Integer, default=1)
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Tehran")
-    weekdays: Mapped[list] = mapped_column(__import__("sqlalchemy").JSON)  # ISO weekdays for data date, 1..7
+    weekdays: Mapped[list] = mapped_column(JSON)  # ISO weekdays for data date, 1..7
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
