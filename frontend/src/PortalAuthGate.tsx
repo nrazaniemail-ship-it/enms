@@ -4,8 +4,8 @@ import { useLocation, useNavigate } from "react-router";
 import { API_CONFIGURED, api, setCsrfToken } from "./api";
 
 type Portal = "center" | "club";
-type Identity = { id: number; username: string; role: string; portal: Portal; must_change_password: boolean };
-type LoginValues = { username: string; password: string; otp?: string; recovery_code?: string };
+type Identity = { id: number; username: string; email?: string; role: string; portal: Portal; must_change_password: boolean };
+type LoginValues = { email: string; password: string; otp?: string; recovery_code?: string };
 type PasswordValues = { current_password: string; new_password: string; confirm_password: string };
 
 export function PortalAuthGate({ portal, children }: { portal: Portal; children: React.ReactNode }) {
@@ -36,10 +36,10 @@ export function PortalAuthGate({ portal, children }: { portal: Portal; children:
     try {
       const response = await api("/v1/auth/login", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: values.username, password: values.password, portal, otp: values.otp || undefined, recovery_code: values.recovery_code || undefined }),
+        body: JSON.stringify({ email: values.email, password: values.password, portal, otp: values.otp || undefined, recovery_code: values.recovery_code || undefined }),
       });
       if (!response.ok) {
-        setError(response.status === 429 ? "تعداد تلاش‌های ناموفق بیش از حد مجاز است؛ بعداً دوباره تلاش کنید." : "نام کاربری یا رمز عبور معتبر نیست.");
+        setError(response.status === 429 ? "تعداد تلاش‌های ناموفق بیش از حد مجاز است؛ بعداً دوباره تلاش کنید." : "ایمیل یا رمز عبور معتبر نیست.");
         return;
       }
       await check();
@@ -79,12 +79,12 @@ export function PortalAuthGate({ portal, children }: { portal: Portal; children:
   </Flex>;
   if (!identity) return <Flex align="center" justify="center" style={{ minHeight: "100vh", padding: 16, background: "#f4f6f9" }}>
     <Card title={`ورود به ${portalName}`} style={{ width: 390, maxWidth: "100%" }}>
-      <Typography.Paragraph type="secondary">برای ورود به این محیط، نام کاربری و رمز حساب اختصاصی خود را وارد کنید.</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">برای ورود به این محیط، ایمیل سازمانی و رمز حساب اختصاصی خود را وارد کنید.</Typography.Paragraph>
       {!API_CONFIGURED && <Alert type="error" showIcon message="سرویس احراز هویت پیکربندی نشده است." description="برای ورود امن، نشانی HTTPS سرویس Backend باید در VITE_API_BASE_URL تنظیم شود." style={{ marginBottom: 16 }} />}
       {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
       {location.state && (location.state as { passwordChanged?: boolean }).passwordChanged && <Alert type="success" message="رمز عبور تغییر کرد؛ اکنون با رمز جدید وارد شوید." style={{ marginBottom: 16 }} />}
       <Form<LoginValues> layout="vertical" onFinish={(v) => void login(v)}>
-        <Form.Item name="username" label="نام کاربری" rules={[{ required: true }]}><Input autoComplete="username" dir="ltr" disabled={!API_CONFIGURED} /></Form.Item>
+        <Form.Item name="email" label="ایمیل" rules={[{ required: true, type: "email", message: "ایمیل معتبر وارد کنید" }]}><Input autoComplete="username" type="email" dir="ltr" disabled={!API_CONFIGURED} /></Form.Item>
         <Form.Item name="password" label="رمز عبور" rules={[{ required: true }]}><Input.Password autoComplete="current-password" dir="ltr" disabled={!API_CONFIGURED} /></Form.Item>\n        <Form.Item name="otp" label="کد یک‌بارمصرف (در صورت فعال بودن MFA)" extra="کد شش‌رقمی برنامه احراز هویت را وارد کنید."><Input inputMode="numeric" maxLength={6} dir="ltr" autoComplete="one-time-code" disabled={!API_CONFIGURED} /></Form.Item>\n        <Form.Item name="recovery_code" label="یا کد بازیابی یک‌بارمصرف"><Input dir="ltr" disabled={!API_CONFIGURED} /></Form.Item>
         <Button type="primary" htmlType="submit" block loading={busy} disabled={!API_CONFIGURED}>ورود</Button>
       </Form>
