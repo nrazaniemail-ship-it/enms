@@ -130,20 +130,25 @@ def test_portal_bulk_reset_is_tenant_and_portal_scoped(auth):
     assert response.status_code == 200
     result = auth.post("/v1/users/password/reset-all", headers=csrf(auth))
     assert result.status_code == 200
-    assert result.json() == {"reset_count": 3, "portal": "club", "must_change_password": True}
+    assert result.json()["reset_count"] == 3
+    grants = result.json()["recovery_grants"]
+    assert len(grants) == 3 and all(len(item["recovery_token"]) >= 40 for item in grants)
 
     db.expire_all()
     for user_id in (admin_user.id, club_user.id):
         user = db.get(User, user_id)
-        assert user.must_change_password is True
-        assert core.verify(user.password_hash, "1567")
+        assert user.must_change_password is False
+        assert not core.verify(user.password_hash, PW)
+        assert not core.verify(user.password_hash, "1567")
+        assert user.recovery_token_hash is not None
     for user_id in (center_user.id, other_tenant_user.id):
         user = db.get(User, user_id)
         assert user.must_change_password is False
         assert core.verify(user.password_hash, PW)
     dual = db.get(User, dual_portal_user.id)
-    assert dual.must_change_password is True
-    assert core.verify(dual.password_hash, "1567")
+    assert dual.must_change_password is False
+    assert not core.verify(dual.password_hash, PW)
+    assert dual.recovery_token_hash is not None
     # The affected account's Center session is also revoked because credentials are global per user.
     assert center_client.get("/v1/auth/me").status_code == 401
 
@@ -151,7 +156,7 @@ def test_portal_bulk_reset_is_tenant_and_portal_scoped(auth):
     assert auth.get("/v1/auth/me").status_code == 401
 
 
-def test_new_portal_user_gets_temporary_password_and_forced_rotation(auth):
+def test_new_portal_user_gets_single_use_activation_grant(auth):
     db = next(app.dependency_overrides[get_session]())
     admin_user = User(username="center-admin", password_hash=core.hasher.hash(PW))
     db.add(admin_user)
@@ -163,13 +168,16 @@ def test_new_portal_user_gets_temporary_password_and_forced_rotation(auth):
     created = auth.post("/v1/users", json={"username": "new-assessor", "role": "assessor"}, headers=csrf(auth))
     assert created.status_code == 201
     assert created.json()["portal"] == "center"
-    assert created.json()["must_change_password"] is True
+    assert created.json()["must_change_password"] is False
+    activation = created.json()["recovery_token"]
+    assert len(activation) >= 40
+    assert auth.post("/v1/auth/recovery/redeem", json={"token": activation, "new_password": "new-assessor-strong-password"}).status_code == 204
 
     auth.cookies.clear()
-    login_response = auth.post("/v1/auth/login", json={"username": "new-assessor", "password": "1567", "portal": "center"})
+    login_response = auth.post("/v1/auth/login", json={"username": "new-assessor", "password": "new-assessor-strong-password", "portal": "center"})
     assert login_response.status_code == 200
-    assert login_response.json()["must_change_password"] is True
-    assert auth.post("/v1/auth/login", json={"username": "new-assessor", "password": "1567", "portal": "club"}).status_code == 401
+    assert login_response.json()["must_change_password"] is False
+    assert auth.post("/v1/auth/login", json={"username": "new-assessor", "password": "new-assessor-strong-password", "portal": "club"}).status_code == 401
 
 
 def test_portal_sessions_are_separate_and_bound_to_their_memberships(auth):

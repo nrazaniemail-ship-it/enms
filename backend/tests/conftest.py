@@ -15,9 +15,10 @@ def _tenant(x_tenant_id: int = Header(...), db: Session = Depends(get_session)) 
     return x_tenant_id
 
 
-def _ctx(x_tenant_id: int = Header(...), x_test_user: str = Header("tester"), db: Session = Depends(get_session)):
+def _ctx(x_tenant_id: int = Header(...), x_test_user: str = Header("tester"),
+         x_portal: str = Header("club", alias="X-Portal"), db: Session = Depends(get_session)):
     bind_tenant(db, x_tenant_id)
-    return SimpleNamespace(session=SimpleNamespace(tenant_id=x_tenant_id),
+    return SimpleNamespace(session=SimpleNamespace(tenant_id=x_tenant_id, portal=x_portal),
                            user=SimpleNamespace(username=x_test_user, id=0), role="admin")
 
 

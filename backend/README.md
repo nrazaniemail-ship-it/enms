@@ -36,8 +36,8 @@ The identity service is independent from browser-local energy workspaces. The Ce
    python -m app.auth.cli center-admin 100 center_head center
    python -m app.auth.cli club-admin 200 admin club
    \`\`\`
-   The CLI prompts for a secure bootstrap password (12+ characters). The portal administrator can then use «بازنشانی رمز همه کاربران» in the relevant portal to issue the approved temporary password to every account in that portal. This revokes active sessions and forces password rotation at next login.
-6. New accounts created from the portal user directory receive the temporary password automatically and must change it before accessing application APIs.
+   The CLI prompts for a secure bootstrap password (12+ characters). The portal administrator can then use «بازنشانی رمز همه کاربران» in the relevant portal to issue individual one-use recovery grants. This revokes active sessions and MFA factors; distribute each grant only to its verified account owner.
+6. New accounts created from the portal user directory receive a cryptographically random, single-use activation grant valid for 20 minutes. The user redeems it to set a private password; the shared temporary password is no longer used for new accounts or admin resets.
 
 ### Security behaviour
 
@@ -46,8 +46,19 @@ The identity service is independent from browser-local energy workspaces. The Ce
 - Session cookies are HttpOnly; CSRF protection uses a separate cookie and request header.
 - Login failures are throttled and accounts are temporarily locked after repeated failures.
 - Password changes and administrative resets revoke existing sessions.
-- The initial temporary password is not a permanent shared credential: the API blocks domain operations until the user chooses a password of at least 12 characters.
+- Legacy accounts marked for password rotation remain blocked from domain operations until the user chooses a password of at least 12 characters. New accounts use single-use activation grants instead of a shared temporary password.
 - Portal administrators can manage only users in their own tenant and portal.
 - Local-First energy data is not uploaded as part of login or identity operations.
 
 The bulk password reset endpoint is intentionally portal-scoped and privileged: \`POST /v1/users/password/reset-all\`. Use it only during controlled onboarding or credential rotation.
+
+
+## Advanced portal security (revision 0020)
+
+- TOTP MFA uses RFC 6238, with an encrypted seed, replay-protected time-step counter, and ten hashed one-use recovery codes. Configure `EMP_MFA_ENCRYPTION_KEY` using a Fernet key from a secret manager; without it MFA enrollment returns 503.
+- The login UI accepts a six-digit authenticator code or one-use recovery code. Enrollment is available through `POST /v1/auth/mfa/enroll/start` (password re-authentication) and `POST /v1/auth/mfa/enroll/confirm`; recovery codes are returned once and must be saved offline.
+- Sessions have an eight-hour absolute lifetime and a thirty-minute idle timeout. Activity is refreshed at most once per minute. Credential changes, recovery and MFA disable revoke all sessions.
+- Portal admins can issue a 20-minute, one-use recovery grant after verifying the user's identity through a trusted out-of-band process: `POST /v1/auth/recovery/admin-issue/{user_id}`. The raw token is returned once; deliver it to the verified user over a separate trusted channel. Redeem with `POST /v1/auth/recovery/redeem`. There is no self-service email delivery until a verified delivery provider is configured.
+- Portal admins can inspect the latest 100 scoped security events at `GET /v1/auth/security/events`. Event records do not contain passwords, TOTP seeds, recovery codes or raw session tokens.
+- PostgreSQL login attempts are serialized per source IP with transaction-scoped advisory locks; account rows are locked during credential checks. Composite indexes support security-event and session-expiry queries.
+- Local-First energy data remains in the browser; none of these identity controls upload or centralize energy workspace data.

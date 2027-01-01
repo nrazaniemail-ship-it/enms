@@ -51,7 +51,8 @@ def test_create_validates_and_hides_foreign_usernames(auth):
     h = login(auth, "boss")
     ok = auth.post("/v1/users", json={"username": "Reza", "role": "operator"}, headers=h)
     assert ok.status_code == 201 and ok.json()["username"] == "reza"
-    assert ok.json()["must_change_password"] is True
+    assert ok.json()["must_change_password"] is False
+    assert len(ok.json()["recovery_token"]) >= 40
     assert auth.post("/v1/users", json={"username": "x1y", "role": "operator"}, headers=h).status_code == 201
     assert auth.post("/v1/users", json={"username": "newbie", "role": "god"}, headers=h).status_code == 422
     assert auth.post("/v1/users", json={"username": "other", "role": "operator"}, headers=h).status_code == 409
@@ -75,12 +76,15 @@ def test_portal_wide_reset_revokes_sessions_and_forces_change(auth):
     response = auth.post("/v1/users/password/reset-all", headers=h)
     assert response.status_code == 200
     assert response.json()["reset_count"] == 2
+    grants = response.json()["recovery_grants"]
+    boss_grant = next(item["recovery_token"] for item in grants if item["username"] == "boss")
     auth.cookies.clear()
     assert auth.post("/v1/auth/login", json={"username": "boss", "password": PW, "portal": "club"}).status_code == 401
-    auth.cookies.clear()
-    temp = auth.post("/v1/auth/login", json={"username": "boss", "password": "1567", "portal": "club"})
-    assert temp.status_code == 200
-    assert temp.json()["must_change_password"] is True
+    assert auth.post("/v1/auth/login", json={"username": "boss", "password": "1567", "portal": "club"}).status_code == 401
+    redeemed = auth.post("/v1/auth/recovery/redeem", json={"token": boss_grant, "new_password": "a-new-strong-password-2027"})
+    assert redeemed.status_code == 204
+    assert auth.post("/v1/auth/recovery/redeem", json={"token": boss_grant, "new_password": "another-new-strong-password"}).status_code == 400
+    assert auth.post("/v1/auth/login", json={"username": "boss", "password": "a-new-strong-password-2027", "portal": "club"}).status_code == 200
 
 
 def test_center_head_can_manage_only_center_members(auth):
@@ -96,7 +100,8 @@ def test_center_head_can_manage_only_center_members(auth):
     created = auth.post("/v1/users", json={"username": "assessor@example.org", "role": "assessor"}, headers=headers)
     assert created.status_code == 201
     assert created.json()["portal"] == "center"
-    assert created.json()["must_change_password"] is True
+    assert created.json()["must_change_password"] is False
+    assert len(created.json()["recovery_token"]) >= 40
     assert auth.get("/v1/users").json()[0]["portal"] == "center"
 
 

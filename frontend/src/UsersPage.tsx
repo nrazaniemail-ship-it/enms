@@ -127,6 +127,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
   const save = async () => {
     const values = await form.validateFields();
     setSaving(true);
+    let activationGrant: string | null = null;
     try {
       const users = readUsers(portal);
       const normalizedEmail = values.email.trim().toLowerCase();
@@ -144,7 +145,8 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
           const detail = await accountResponse.json().catch(() => ({})) as { detail?: string };
           throw new Error(detail.detail ?? "ایجاد حساب ورود در سرویس هویت انجام نشد.");
         }
-        const account = await accountResponse.json() as { id: number };
+        const account = await accountResponse.json() as { id: number; recovery_token?: string };
+        activationGrant = account.recovery_token ?? null;
         const record: UserRecord = {
           id: newId(), authUserId: account.id, code: makeCode(portal, role, users, center ? Array.from(new Set([role, ...(values.roles ?? [])])) : [role], values.directoryType), name: values.name.trim(),
           email: values.email.trim().toLowerCase(), phone: values.phone?.trim(), nationalId: values.nationalId?.trim(),
@@ -176,7 +178,11 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         } : u));
       }
       onClose();
-      toast.success("پروفایل ذخیره شد. رمز اولیه ورود ۱۵۶۷ است و تغییر آن در نخستین ورود اجباری خواهد بود.");
+      if (activationGrant) Modal.info({ title: "کد فعال‌سازی یک‌بارمصرف حساب", width: 620,
+        content: <><Alert type="warning" message="این کد فقط یک‌بار و تا ۲۰ دقیقه معتبر است. آن را از کانال امن به کاربر تحویل دهید." />
+          <Input.TextArea readOnly autoSize value={activationGrant} dir="ltr" style={{marginTop:12}} />
+          <Button block style={{marginTop:8}} icon={<CopyOutlined />} onClick={() => void navigator.clipboard?.writeText(activationGrant ?? "")}>کپی کد فعال‌سازی</Button></> });
+      else toast.success("پروفایل ذخیره شد.");
       onSaved();
     } catch (error) {
       if (error && typeof error === "object" && "errorFields" in error) return;
@@ -247,8 +253,9 @@ export function UsersPage({ portal = "club" }: { portal?: Portal }) {
     try {
       const response = await api("/v1/users/password/reset-all", { method: "POST" });
       if (!response.ok) throw new Error("بازنشانی رمز کاربران این محیط انجام نشد.");
-      const result = await response.json() as { reset_count: number };
-      toast.success("رمز موقت برای " + result.reset_count + " حساب صادر شد؛ برای ورود مجدد از رمز ۱۵۶۷ استفاده کنید.");
+      const result = await response.json() as { reset_count: number; recovery_grants?: Array<{username:string;recovery_token:string}> };
+      const grants = (result.recovery_grants ?? []).map(item => `${item.username}: ${item.recovery_token}`).join("\n");
+      Modal.info({ title: "کدهای بازیابی یک‌بارمصرف", width: 680, content: <><Alert type="warning" message="این کدها فقط یک‌بار نمایش داده می‌شوند. هر کد را از کانال امن و جداگانه به کاربر مربوط تحویل دهید؛ اعتبار ۲۰ دقیقه است." /><Input.TextArea readOnly rows={Math.min(12, Math.max(4, result.reset_count))} value={grants} style={{marginTop:12}} /></> });
       navigate("/");
     } catch (error) { toast.error(error instanceof Error ? error.message : "عملیات ناموفق بود."); }
   };
@@ -319,10 +326,7 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
   const issue = async () => {
     try {
       let authUserId = person.authUserId;
-      if (authUserId) {
-        const response = await api("/v1/users/" + authUserId + "/password/reset", { method: "POST" });
-        if (!response.ok) throw new Error("بازنشانی رمز در سرویس هویت ناموفق بود.");
-      } else {
+      if (!authUserId) {
         const response = await api("/v1/users", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ username: person.email, role: person.role }),
@@ -331,8 +335,11 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
         const account = await response.json() as { id: number };
         authUserId = account.id;
       }
+      const response = await api("/v1/users/" + authUserId + "/password/reset", { method: "POST" });
+      if (!response.ok) throw new Error("صدور کد بازیابی ناموفق بود.");
+      const grant = await response.json() as { recovery_token: string };
       update((u) => ({ ...u, authUserId, credentialStatus: "temporary" }));
-      setIssued("1567");
+      setIssued(grant.recovery_token);
     } catch (error) {
       apiMessage.error(error instanceof Error ? error.message : "عملیات حساب ورود انجام نشد.");
     }
@@ -421,10 +428,10 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
       ]} />
     </Card>
     <UserFormModal portal={portal} target={editing} onClose={() => setEditing(null)} onSaved={() => setTick((v) => v + 1)} />
-    <Modal open={!!issued} title={`رمز موقت «${person.name}»`} footer={<Button onClick={() => setIssued(null)}>بستن</Button>} onCancel={() => setIssued(null)}>
-      <Alert type="warning" showIcon message="این رمز موقت در سرویس احراز هویت ثبت شده است؛ کاربر باید در نخستین ورود آن را تغییر دهد." />
-      <Title level={3} style={{ textAlign: "center", marginTop: 20 }}><span dir="ltr">{issued}</span></Title>
-      <Button icon={<CopyOutlined />} block onClick={() => { if (issued) void navigator.clipboard?.writeText(issued).then(() => apiMessage.success("کپی شد.")); }}>کپی رمز</Button>
+    <Modal open={!!issued} title={`کد بازیابی یک‌بارمصرف «${person.name}»`} footer={<Button onClick={() => setIssued(null)}>بستن</Button>} onCancel={() => setIssued(null)}>
+      <Alert type="warning" showIcon message="این کد فقط یک‌بار و تا ۲۰ دقیقه معتبر است. آن را فقط پس از احراز هویت کاربر و از یک کانال امن و جداگانه تحویل دهید." />
+      <Input.TextArea readOnly autoSize value={issued ?? ""} dir="ltr" />
+      <Button icon={<CopyOutlined />} block onClick={() => { if (issued) void navigator.clipboard?.writeText(issued).then(() => apiMessage.success("کد بازیابی کپی شد.")); }}>کپی کد بازیابی</Button>
     </Modal>
   </div>;
 }

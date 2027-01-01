@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app import rls
 from app.auth.core import reader
+from app.auth.models import SecurityEvent
 from app.db import Base, bind_tenant, get_session
 from app.main import app
 from app.projects.models import OrgProject
@@ -50,7 +51,13 @@ def test_the_role_is_really_subject_to_rls_and_every_tenant_table_is_covered(pg)
         pols = {r[0] for r in c.execute(text("SELECT tablename FROM pg_policies WHERE policyname = 'tenant_isolation'"))}
     expected = set(rls.tenant_tables(Base.metadata))
     assert expected and all(rows[t] == (True, True) for t in expected) and pols == expected
-    assert not any(rows[t][0] for t in rls.IDENTITY_TABLES)           # identity tables are intentionally outside (read pre-tenant)
+    assert not any(rows[t][0] for t in (rls.IDENTITY_TABLES - {"security_event"}))
+    assert rows["security_event"] == (True, True)
+    with eng.connect() as c:
+        event_policies = {r[0] for r in c.execute(text(
+            "SELECT policyname FROM pg_policies WHERE tablename = 'security_event'"
+        ))}
+    assert {"security_event_read", "security_event_ip_throttle", "security_event_insert", "security_event_update"} <= event_policies
 
 
 def test_a_forgotten_filter_cannot_leak_and_an_unbound_session_sees_nothing(pg):
@@ -126,3 +133,43 @@ def test_end_to_end_a_leaky_endpoint_is_contained_by_the_database(pg, client):  
         return sorted(p.name for p in db.scalars(select(OrgProject)))   # the bug: forgot `.where(tenant_id == ...)`
     assert TestClient(mini).get("/leaky", headers=H).json() == ["proj mine"]
     assert TestClient(mini).get("/leaky", headers={"X-Tenant-ID": "2"}).json() == ["proj theirs"]
+
+
+def test_security_event_rls_allows_pre_auth_null_events_and_isolates_tenants(pg):
+    _, SL = pg
+    # Failed attempts for unknown users have no tenant yet; they remain insertable
+    # and visible only to the IP-throttle query for that exact source IP.
+    with SL() as s:
+        s.execute(text("SELECT set_config('app.client_ip', '192.0.2.10', true)"))
+        s.add(SecurityEvent(kind="login_failed", ip="192.0.2.10", tenant_id=None, portal="club"))
+        s.commit()
+
+    with SL() as s:
+        bind_tenant(s, 1)
+        s.add(SecurityEvent(kind="login_ok", ip="192.0.2.11", tenant_id=1, portal="club"))
+        s.commit()
+    with SL() as s:
+        bind_tenant(s, 2)
+        s.add(SecurityEvent(kind="login_ok", ip="192.0.2.12", tenant_id=2, portal="center"))
+        s.commit()
+
+    with SL() as s:
+        bind_tenant(s, 1)
+        rows = s.scalars(select(SecurityEvent)).all()
+        assert [(row.kind, row.tenant_id) for row in rows] == [("login_ok", 1)]
+
+    with SL() as s:
+        s.execute(text("SELECT set_config('app.client_ip', '192.0.2.10', true)"))
+        rows = s.scalars(select(SecurityEvent).where(SecurityEvent.kind == "login_failed")).all()
+        assert len(rows) == 1 and rows[0].tenant_id is None
+
+    with SL() as s:
+        bind_tenant(s, 1)
+        s.add(SecurityEvent(kind="forged", tenant_id=2, portal="club"))
+        with pytest.raises(DBAPIError, match="row-level security"):
+            s.commit()
+
+    with SL() as s:
+        s.add(SecurityEvent(kind="forged_unbound", tenant_id=3, portal="club"))
+        with pytest.raises(DBAPIError, match="row-level security"):
+            s.commit()

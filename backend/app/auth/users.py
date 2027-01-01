@@ -1,5 +1,7 @@
 """Tenant admin: manage members of the admin's own organisation. The tenant is never client-supplied."""
 import re
+import secrets
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -7,7 +9,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth.core import PORTAL_ROLES, Ctx, portal_admin, hasher
+from app.auth.core import PORTAL_ROLES, Ctx, portal_admin, hasher, sha
 from app.auth.models import AuthSession, Membership, SecurityEvent, User, utcnow
 from app.db import get_session
 
@@ -32,7 +34,8 @@ def _check_role(role: str | None, portal: str):
 
 def _log(db, request, ctx, kind, target):
     db.add(SecurityEvent(kind=kind, user_id=target, actor_id=ctx.user.id,
-                         ip=request.client.host if request.client else None))
+                         ip=request.client.host if request.client else None,
+                         portal=ctx.session.portal, tenant_id=ctx.session.tenant_id))
 
 
 def _out(u: User, m: Membership):
@@ -58,7 +61,11 @@ def list_users(ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_sessi
 def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
     _check_role(body.role, ctx.session.portal)
     try:
-        u = User(username=body.username.lower(), password_hash=hasher.hash("1567"), must_change_password=True)
+        activation_token = secrets.token_urlsafe(32)
+        u = User(username=body.username.lower(), password_hash=hasher.hash(secrets.token_urlsafe(48)),
+                 must_change_password=False, recovery_token_hash=sha(activation_token),
+                 recovery_token_expires_at=utcnow() + timedelta(minutes=20), recovery_token_portal=ctx.session.portal,
+                 recovery_token_tenant_id=ctx.session.tenant_id)
         db.add(u)
         db.flush()
         m = Membership(user_id=u.id, tenant_id=ctx.session.tenant_id, role=body.role, portal=ctx.session.portal)
@@ -68,7 +75,8 @@ def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin
     except IntegrityError:
         db.rollback()
         raise HTTPException(409, "username unavailable")  # does not reveal which tenant owns it
-    return _out(u, m)
+    return {**_out(u, m), "recovery_token": activation_token,
+            "expires_in_seconds": 1200, "single_use": True}
 
 
 @router.patch("/{user_id}")
@@ -93,33 +101,46 @@ def update_user(user_id: int, body: Patch, request: Request, ctx: Ctx = Depends(
 @router.post("/{user_id}/password/reset")
 def reset_password(user_id: int, request: Request, ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
     user, membership = _member(db, ctx, user_id)
-    user.password_hash = hasher.hash("1567")
-    user.must_change_password = True
+    token = secrets.token_urlsafe(32)
+    user.password_hash = hasher.hash(secrets.token_urlsafe(48))
+    user.must_change_password = False
+    user.recovery_token_hash = sha(token)
+    user.recovery_token_expires_at = utcnow() + timedelta(minutes=20)
+    user.recovery_token_portal, user.recovery_token_tenant_id = ctx.session.portal, ctx.session.tenant_id
+    user.mfa_enabled, user.mfa_secret_encrypted, user.mfa_last_counter = False, None, None
+    user.mfa_pending_expires_at, user.recovery_code_hashes = None, []
     user.failed_count, user.locked_until = 0, None
     db.execute(update(AuthSession).where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))
                .values(revoked_at=utcnow()))
-    _log(db, request, ctx, "password_reset", user.id)
+    _log(db, request, ctx, "password_recovery_grant_issued", user.id)
     db.commit()
     return {"id": user.id, "username": user.username, "portal": membership.portal,
-            "must_change_password": True, "temporary_password_issued": True}
-
+            "recovery_token": token, "expires_in_seconds": 1200, "single_use": True}
 
 
 @router.post("/password/reset-all")
 def reset_all_passwords(request: Request, ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
     rows = db.scalars(select(User).join(Membership, Membership.user_id == User.id).where(
         Membership.tenant_id == ctx.session.tenant_id, Membership.portal == ctx.session.portal)).all()
+    grants = []
+    now = utcnow()
     for user in rows:
-        user.password_hash = hasher.hash("1567")
-        user.must_change_password = True
+        token = secrets.token_urlsafe(32)
+        user.password_hash = hasher.hash(secrets.token_urlsafe(48))
+        user.must_change_password = False
+        user.recovery_token_hash = sha(token)
+        user.recovery_token_expires_at = now + timedelta(minutes=20)
+        user.recovery_token_portal, user.recovery_token_tenant_id = ctx.session.portal, ctx.session.tenant_id
+        user.mfa_enabled, user.mfa_secret_encrypted, user.mfa_last_counter = False, None, None
+        user.mfa_pending_expires_at, user.recovery_code_hashes = None, []
         user.failed_count, user.locked_until = 0, None
-    # Credentials live on the global User record, so every session for an affected
-    # account must be revoked, even if that account also has another portal membership.
+        grants.append({"id": user.id, "username": user.username, "recovery_token": token})
     user_ids = [user.id for user in rows]
     if user_ids:
         db.execute(update(AuthSession).where(
             AuthSession.user_id.in_(user_ids), AuthSession.revoked_at.is_(None)
-        ).values(revoked_at=utcnow()))
-    _log(db, request, ctx, "portal_passwords_reset", ctx.user.id)
+        ).values(revoked_at=now))
+    _log(db, request, ctx, "portal_recovery_grants_issued", ctx.user.id)
     db.commit()
-    return {"reset_count": len(rows), "portal": ctx.session.portal, "must_change_password": True}
+    return {"reset_count": len(rows), "portal": ctx.session.portal,
+            "recovery_grants": grants, "expires_in_seconds": 1200, "single_use": True}
