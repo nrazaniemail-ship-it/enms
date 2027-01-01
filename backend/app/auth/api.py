@@ -55,7 +55,8 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
         db.commit()
         raise HTTPException(401, "invalid credentials")  # same answer for every cause
     user.failed_count, user.locked_until = 0, None
-    token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    token = secrets.token_urlsafe(32)
+    csrf = sha("nemo-csrf:" + token)
     ttl = cfg.session_hours * 3600
     db.add(AuthSession(user_id=user.id, tenant_id=member.tenant_id, portal=member.portal, token_hash=sha(token), csrf_hash=sha(csrf),
                        expires_at=now + timedelta(seconds=ttl)))
@@ -65,14 +66,14 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
     response.set_cookie(COOKIE, token, httponly=True, **opts)
     response.set_cookie(CSRF_COOKIE, csrf, **opts)
     return {"username": user.username, "role": member.role, "portal": member.portal,
-            "must_change_password": user.must_change_password}
+            "must_change_password": user.must_change_password, "csrf_token": csrf}
 
 
 @router.get("/me")
 def me(ctx: Ctx = Depends(current)):
     return {"id": ctx.user.id, "username": ctx.user.username, "role": ctx.role,
             "tenant_id": ctx.session.tenant_id, "portal": ctx.session.portal,
-            "must_change_password": ctx.user.must_change_password}
+            "must_change_password": ctx.user.must_change_password, "csrf_token": ctx.csrf_token}
 
 
 def _revoke(db, user_id, only=None):
