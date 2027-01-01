@@ -30,7 +30,7 @@ export function DailyEnergyPage(){
  const ack=async(id:number,status:"acknowledged"|"resolved"|"dismissed")=>{await submit(`/v1/daily-energy/alerts/${id}`,"PATCH",{status});};
  return <PageContainer title="ثبت روزانه انرژی" subTitle="ثبت قرائت کنتورها، موعدهای هر شیفت و پیگیری هشدارهای داده">
   {holder}
-  <Alert type="info" showIcon message="مبنای هشدار" description="هشدار فقدان داده بر اساس کنتور فعال و برنامه ثبت همان شیفت ساخته می‌شود. برای اجرای خودکار، زمان‌بند عملیاتی باید هر ۱۵ دقیقه مسیر ارزیابی هشدارها را فراخوانی کند." style={{marginBottom:16}}/>
+  <Alert type="info" showIcon message="مبنای هشدار" description="هشدار فقدان داده بر اساس کنتور فعال و برنامه ثبت همان شیفت ساخته می‌شود. در حالت محلی، بررسی هشدارها با دکمه «اجرای بررسی موعدها» و هنگام حضور کاربر انجام می‌شود؛ اجرای پس‌زمینه بدون سرویس میزبان فعال نیست." style={{marginBottom:16}}/>
   <Row gutter={[12,12]}>
    <Col xs={24} sm={8}><Card size="small"><Typography.Text type="secondary">کنتورهای فعال</Typography.Text><Typography.Title level={3}>{fa(meters.filter(x=>x.active).length)}</Typography.Title></Card></Col>
    <Col xs={24} sm={8}><Card size="small"><Typography.Text type="secondary">هشدارهای باز</Typography.Text><Typography.Title level={3} type="danger">{fa(alerts.filter(x=>x.status==="open").length)}</Typography.Title></Card></Col>
@@ -87,7 +87,7 @@ export function DailyEnergyPage(){
    </Card>},
    {key:"alerts",label:"هشدارها",children:<Space direction="vertical" style={{width:"100%"}}>
     <Space wrap><Button type="primary" onClick={evaluate} loading={busy}>اجرای بررسی موعدها</Button><Button onClick={()=>void load()}>تازه‌سازی</Button></Space>
-    <Alert type="warning" showIcon message="اجرای دستی یا زمان‌بندی بیرونی" description="این دکمه بررسی را همین حالا اجرا می‌کند. برای بررسی خودکار مستمر، این endpoint باید به زمان‌بند مورداعتماد استقرار متصل شود."/>
+    <Alert type="warning" showIcon message="اجرای دستی یا زمان‌بندی بیرونی" description="این دکمه موعدهای ثبت را در داده‌های همین مرورگر بررسی می‌کند. برای بررسی پس‌زمینه و اعلان در زمان بسته بودن مرورگر، به سرویس میزبان نیاز است."/>
     <Table rowKey="id" dataSource={alerts} pagination={{pageSize:10}} scroll={{x:true}} columns={[
      {title:"تاریخ داده",dataIndex:"reading_date"},{title:"کنتور",dataIndex:"meter_name"},{title:"شیفت",dataIndex:"shift_code"},
      {title:"نوع",render:(_,a)=><Tag color="warning">{a.code==="DAILY_MISSING"?"ثبت‌نشدن داده":a.code}</Tag>},

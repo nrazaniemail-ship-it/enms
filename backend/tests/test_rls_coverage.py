@@ -14,6 +14,8 @@ def test_migration_list_equals_the_tenant_tables_in_the_models():
     from app.value import models as _v  # noqa: F401
     frozen = []
     for mig in sorted((Path(__file__).parent.parent / "alembic" / "versions").glob("*.py")):
-        frozen += runpy.run_path(str(mig)).get("TABLES", [])          # 0014 and every later migration that installs RLS
+        # Dedicated identity-table policies are validated separately by PostgreSQL RLS tests.
+        frozen += [t for t in runpy.run_path(str(mig)).get("TABLES", [])
+                   if t not in rls.IDENTITY_TABLES]
     assert sorted(frozen) == rls.tenant_tables(Base.metadata), (
         "a tenant_id table was added/removed: add a NEW migration that enables RLS for it (never edit one that already ran)")

@@ -8,6 +8,8 @@ import { UploadOutlined } from "@ant-design/icons";
 import { SettingsPage } from "./SettingsPage";
 import { ROLES } from "./UsersPage";
 import { PageHeading } from "./PageHeading";
+import { LocalBackupPanel } from "./LocalBackupPanel";
+import { PortalSecurityPanel } from "./PortalSecurityPanel";
 
 type Portal = "center" | "club";
 type Preferences = {
@@ -94,7 +96,12 @@ function AppearanceTab({ portal, value, update }: { portal: Portal; value: Prefe
         <Switch checked={!!value.showGuide} onChange={v=>set("showGuide",v)}/> نمایش راهنمای سریع
         <Radio.Group value={value.floatingSide ?? "left"} onChange={e=>set("floatingSide",e.target.value)} optionType="button" options={[{value:"left",label:"چپ"},{value:"right",label:"راست"}]}/>
         <Radio.Group value={value.menuLayout ?? "side"} onChange={e=>set("menuLayout",e.target.value)} optionType="button" options={[{value:"side",label:"منوی عمودی"},{value:"top",label:"منوی بالا"}]}/>
-        <Radio.Group value={value.dashboardStyle ?? "cards"} onChange={e=>set("dashboardStyle",e.target.value)} optionType="button" options={[{value:"cards",label:"کارت‌ها"},{value:"compact",label:"فشرده"},{value:"analytics",label:"تحلیلی"}]}/>
+        <Radio.Group value={value.dashboardStyle ?? "cards"} onChange={e=>set("dashboardStyle",e.target.value)} optionType="button" options={[{value:"cards",label:"کارت‌محور"},{value:"compact",label:"فشرده"},{value:"analytics",label:"تحلیلی"}]}/>
+      <Row gutter={12} style={{ marginTop: 12 }}>
+        <Col xs={24} md={8}><Card size="small" className={value.dashboardStyle === "cards" || !value.dashboardStyle ? "dashboard-theme-preview selected" : "dashboard-theme-preview"}><div className="preview-cards"><i/><i/><i/></div><Typography.Text strong>کارت‌محور</Typography.Text><Typography.Text type="secondary">کارت‌های شاخص و دسترسی سریع</Typography.Text></Card></Col>
+        <Col xs={24} md={8}><Card size="small" className={value.dashboardStyle === "compact" ? "dashboard-theme-preview selected" : "dashboard-theme-preview"}><div className="preview-compact"><i/><i/><i/><i/></div><Typography.Text strong>فشرده</Typography.Text><Typography.Text type="secondary">تراکم بیشتر و مرور سریع</Typography.Text></Card></Col>
+        <Col xs={24} md={8}><Card size="small" className={value.dashboardStyle === "analytics" ? "dashboard-theme-preview selected" : "dashboard-theme-preview"}><div className="preview-analytics"><i/><i/><i/></div><Typography.Text strong>تحلیلی</Typography.Text><Typography.Text type="secondary">تمرکز بر تحلیل و روندها</Typography.Text></Card></Col>
+      </Row>
       </Space>
     </Card>
   </Space>;
@@ -165,11 +172,13 @@ function ReportHeaderTab({ value, update }: { value: Preferences; update: (v: Pr
   </Space>;
 }
 
-function SecurityTab() {
+function SecurityTab({ portal }: { portal: Portal }) {
   return <Space direction="vertical" size={16} style={{ width: "100%" }}>
+    <PortalSecurityPanel />
     <SettingsPage />
+    <LocalBackupPanel portal={portal} />
     <Alert type="warning" showIcon message="پشتیبان‌گیری از داده‌های عملیاتی"
-      description="در حال حاضر API پشتیبان‌گیری و بازیابی کامل پایگاه داده در نمو تعریف نشده است. خروجی گرفتن از این صفحه فقط تنظیمات ظاهری و سربرگ را ذخیره می‌کند و جایگزین پشتیبان پایگاه داده نیست." />
+      description="در حال حاضر API پشتیبان‌گیری و بازیابی کامل پایگاه داده در نمو تعریف نشده است. خروجی گرفتن از نسخه پشتیبان محلی، داده‌های همین پورتال را نیز شامل می‌شود." />
   </Space>;
 }
 
@@ -219,7 +228,7 @@ function AboutTab({ portal }: { portal: Portal }) {
         : "باشگاه انرژی محیط اجرای برنامه‌های مدیریت انرژی، تعریف مرزها و داده‌های انرژی، محاسبه شاخص‌ها و خط مبنا و پیگیری بهبود عملکرد انرژی است."}
     </Card>
     <Card title="حریم خصوصی و نگهداری داده" size="small">
-      <Typography.Paragraph>اطلاعات عملیاتی در Backend و پایگاه داده سازمان نگهداری می‌شود. تنظیمات ظاهری و سربرگ این صفحه در حافظه محلی مرورگر ذخیره می‌شود.</Typography.Paragraph>
+      <Typography.Paragraph>اطلاعات عملیاتی، پروژه‌ها و تنظیمات در حافظه محلی همین مرورگر ذخیره می‌شوند. برای نگهداری بلندمدت، مرتب نسخه پشتیبان دریافت کنید.</Typography.Paragraph>
       <Typography.Text type="secondary">نمو | سامانه جامع مدیریت انرژی مبتنی بر خانواده ISO 50000</Typography.Text>
     </Card>
   </Space>;
@@ -231,7 +240,7 @@ export function PortalSettingsPage({ portal }: { portal: Portal }) {
   const items = [
     { key: "appearance", label: "ظاهر و نمایش", children: <AppearanceTab portal={portal} value={value} update={update} /> },
     { key: "header", label: "سربرگ گزارش", children: <ReportHeaderTab value={value} update={update} /> },
-    { key: "security", label: "امنیت و پشتیبان‌گیری", children: <SecurityTab /> },
+    { key: "security", label: "امنیت و پشتیبان‌گیری", children: <SecurityTab portal={portal} /> },
     { key: "access", label: "دسترسی و کاربران", children: <AccessTab /> },
     { key: "sample", label: "نمونه‌کار", children: <SampleTab portal={portal} /> },
     { key: "about", label: "راهنما و درباره", children: <AboutTab portal={portal} /> },

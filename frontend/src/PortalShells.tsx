@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
-import { Button, ConfigProvider, Modal, Segmented, theme } from "antd";
+import "./portal-shell.css";
+import { Avatar, Button, ConfigProvider, Form, Input, Modal, Segmented, Space, Typography, theme } from "antd";
+import { LogoutOutlined, UserOutlined } from "@ant-design/icons";
 import { ProLayout } from "@ant-design/pro-components";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { PORTAL_REGISTRY, getPortalMenu, type PortalDefinition } from "./PortalRegistry";
 import { useCenterPortal, useClubPortal } from "./PortalContexts";
+import { api } from "./api";
 
 type PortalPreferences = { startCollapsed?: boolean; theme?: "light" | "dark" | "system"; fontSize?: number; density?: "compact" | "comfortable"; palette?: string; fontFamily?: string; menuLayout?: "side" | "top"; showBook?: boolean; showGuide?: boolean; floatingSide?: "left" | "right" };
 function readPreferences(key: string): PortalPreferences {
@@ -15,6 +18,27 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
   const navigate = useNavigate();
   const [preferences, setPreferences] = useState(() => readPreferences(portal.settingsKey));
   const [collapsed, setCollapsed] = useState(() => Boolean(preferences.startCollapsed));
+  const [username, setUsername] = useState("کاربر");
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordForm] = Form.useForm<{ current_password: string; new_password: string; confirm_password: string }>();
+  const submitPasswordChange = async (values: { current_password: string; new_password: string; confirm_password: string }) => {
+    if (values.new_password !== values.confirm_password) { Modal.error({ title: "تکرار رمز جدید یکسان نیست." }); return; }
+    setPasswordBusy(true);
+    try {
+      const response = await api("/v1/auth/password/change", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current_password: values.current_password, new_password: values.new_password }),
+      });
+      if (!response.ok) { Modal.error({ title: response.status === 400 ? "رمز فعلی صحیح نیست." : "تغییر رمز انجام نشد." }); return; }
+      setPasswordOpen(false);
+      passwordForm.resetFields();
+      Modal.success({ title: "رمز عبور تغییر کرد", content: "برای ادامه، دوباره وارد سامانه شوید." });
+      navigate("/");
+    } catch { Modal.error({ title: "ارتباط با سرویس هویت برقرار نشد." }); }
+    finally { setPasswordBusy(false); }
+  };
+  useEffect(() => { let alive = true; void api("/v1/auth/me").then(async (r) => { if (r.ok) { const d = await r.json() as { username?: string }; if (alive) setUsername(d.username ?? "کاربر"); } }).catch(() => undefined); return () => { alive = false; }; }, [portal.id]);
   useEffect(() => {
     const sync = () => {
       const next = readPreferences(portal.settingsKey);
@@ -42,6 +66,7 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
     return [];
   });
 
+  const portalName = portal.id === "center" ? "مرکز انرژی" : "باشگاه انرژی";
   return <ConfigProvider theme={{
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: { fontSize: preferences.fontSize ?? 14, colorPrimary: preferences.palette ?? "#1677ff", fontFamily: preferences.fontFamily ?? "Tahoma, sans-serif", lineHeight: preferences.density === "compact" ? 1.35 : 1.5715 },
@@ -50,6 +75,11 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
       collapsed={collapsed}
       onCollapse={setCollapsed}
       title={portal.title}
+      headerRender={() => <header className="nemo-topbar">
+        <div className="nemo-topbar-brand"><img src={`${import.meta.env.BASE_URL}nemo-logo.png`} alt="نمو"/><div><strong>نمو</strong><small>سامانه مدیریت انرژی</small></div></div>
+        <div className="nemo-topbar-portal">{portalName}</div>
+        <Space className="nemo-topbar-user"><Avatar icon={<UserOutlined/>}/><Typography.Text>{username}</Typography.Text><Button size="small" onClick={() => setPasswordOpen(true)}>تغییر رمز</Button><Button size="small" icon={<LogoutOutlined/>} onClick={() => { void api("/v1/auth/logout", { method: "POST" }).then((r) => { if (r.ok || r.status === 401) navigate("/"); else Modal.error({ title: "خروج ناموفق بود", content: "ارتباط با سرویس احراز هویت را بررسی کنید." }); }).catch(() => Modal.error({ title: "خروج ناموفق بود" })); }}>خروج</Button></Space>
+      </header>}
       logo={<img src={`${import.meta.env.BASE_URL}nemo-logo.png`} alt="نمو" style={{ width: 42, height: 42, objectFit: "contain" }} />}
       layout={preferences.menuLayout === "top" ? "top" : "mix"}
       location={{ pathname }}
@@ -73,6 +103,14 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
         {childRoutes.map((route, index) => <Route key={index} path={route.path} element={route.element} />)}
         <Route path="*" element={<Navigate to={portal.id === "center" ? "/center" : "/org/dashboard"} replace />} />
       </Routes>
+      <Modal open={passwordOpen} title="تغییر رمز عبور" okText="ثبت رمز جدید" cancelText="انصراف" confirmLoading={passwordBusy}
+        onCancel={() => setPasswordOpen(false)} onOk={() => passwordForm.submit()} destroyOnClose>
+        <Form form={passwordForm} layout="vertical" onFinish={(v) => void submitPasswordChange(v)}>
+          <Form.Item name="current_password" label="رمز فعلی" rules={[{ required: true }]}><Input.Password autoComplete="current-password"/></Form.Item>
+          <Form.Item name="new_password" label="رمز جدید" rules={[{ required: true, min: 12, message: "رمز جدید باید حداقل ۱۲ نویسه باشد." }]}><Input.Password autoComplete="new-password"/></Form.Item>
+          <Form.Item name="confirm_password" label="تکرار رمز جدید" rules={[{ required: true }]}><Input.Password autoComplete="new-password"/></Form.Item>
+        </Form>
+      </Modal>
     </ProLayout>
   </ConfigProvider>;
 }

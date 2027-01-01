@@ -11,7 +11,7 @@ PW = "correct-horse-battery"
 
 @pytest.fixture()
 def auth(client):  # noqa: F811
-    for dep in (core.tenant, core.reader, core.writer, core.approver, core.admin):
+    for dep in (core.tenant, core.reader, core.writer, core.approver, core.admin, core.portal_admin):
         app.dependency_overrides.pop(dep, None)
     db = next(app.dependency_overrides[get_session]())
     for name, tid, role in [("boss", 1, "admin"), ("sara", 1, "energy_manager"), ("other", 2, "admin")]:
@@ -49,11 +49,13 @@ def test_only_admin_and_only_own_tenant(auth):
 
 def test_create_validates_and_hides_foreign_usernames(auth):
     h = login(auth, "boss")
-    ok = auth.post("/v1/users", json={"username": "Reza", "password": PW, "role": "operator"}, headers=h)
+    ok = auth.post("/v1/users", json={"username": "Reza", "role": "operator"}, headers=h)
     assert ok.status_code == 201 and ok.json()["username"] == "reza"
-    assert auth.post("/v1/users", json={"username": "x1y", "password": "short", "role": "operator"}, headers=h).status_code == 422
-    assert auth.post("/v1/users", json={"username": "newbie", "password": PW, "role": "god"}, headers=h).status_code == 422
-    assert auth.post("/v1/users", json={"username": "other", "password": PW, "role": "operator"}, headers=h).status_code == 409
+    assert ok.json()["must_change_password"] is False
+    assert len(ok.json()["recovery_token"]) >= 40
+    assert auth.post("/v1/users", json={"username": "x1y", "role": "operator"}, headers=h).status_code == 201
+    assert auth.post("/v1/users", json={"username": "newbie", "role": "god"}, headers=h).status_code == 422
+    assert auth.post("/v1/users", json={"username": "other", "role": "operator"}, headers=h).status_code == 409
 
 
 def test_deactivation_kills_live_sessions_and_self_lockout_blocked(auth):
@@ -67,3 +69,58 @@ def test_deactivation_kills_live_sessions_and_self_lockout_blocked(auth):
     for k, v in sara_cookies.items():
         auth.cookies.set(k, v)
     assert auth.get("/v1/auth/me").status_code == 401 and sara_h
+
+
+def test_portal_wide_reset_revokes_sessions_and_forces_change(auth):
+    h = login(auth, "boss")
+    response = auth.post("/v1/users/password/reset-all", headers=h)
+    assert response.status_code == 200
+    assert response.json()["reset_count"] == 2
+    grants = response.json()["recovery_grants"]
+    boss_grant = next(item["recovery_token"] for item in grants if item["username"] == "boss")
+    auth.cookies.clear()
+    assert auth.post("/v1/auth/login", json={"username": "boss", "password": PW, "portal": "club"}).status_code == 401
+    assert auth.post("/v1/auth/login", json={"username": "boss", "password": "1567", "portal": "club"}).status_code == 401
+    redeemed = auth.post("/v1/auth/recovery/redeem", json={"token": boss_grant, "new_password": "a-new-strong-password-2027"})
+    assert redeemed.status_code == 204
+    assert auth.post("/v1/auth/recovery/redeem", json={"token": boss_grant, "new_password": "another-new-strong-password"}).status_code == 400
+    assert auth.post("/v1/auth/login", json={"username": "boss", "password": "a-new-strong-password-2027", "portal": "club"}).status_code == 200
+
+
+def test_center_head_can_manage_only_center_members(auth):
+    db = next(app.dependency_overrides[get_session]())
+    user = User(username="center-boss", password_hash=core.hasher.hash(PW))
+    db.add(user)
+    db.flush()
+    db.add(Membership(user_id=user.id, tenant_id=99, role="center_head", portal="center"))
+    db.commit()
+    auth.cookies.clear()
+    assert auth.post("/v1/auth/login", json={"username": "center-boss", "password": PW, "portal": "center"}).status_code == 200
+    headers = {"X-CSRF-Token": auth.cookies["nemo_csrf"]}
+    created = auth.post("/v1/users", json={"username": "assessor@example.org", "role": "assessor"}, headers=headers)
+    assert created.status_code == 201
+    assert created.json()["portal"] == "center"
+    assert created.json()["must_change_password"] is False
+    assert len(created.json()["recovery_token"]) >= 40
+    assert auth.get("/v1/users").json()[0]["portal"] == "center"
+
+
+def test_role_assignment_is_restricted_to_the_current_portal(auth):
+    db = next(app.dependency_overrides[get_session]())
+    center_admin = User(username="center-role-admin", password_hash=core.hasher.hash(PW))
+    db.add(center_admin)
+    db.flush()
+    db.add(Membership(user_id=center_admin.id, tenant_id=199, role="center_head", portal="center"))
+    db.commit()
+
+    # A club administrator cannot grant Center privileges in the Club portal.
+    club_headers = login(auth, "boss")
+    assert auth.post("/v1/users", json={"username": "club-assessor", "role": "assessor"}, headers=club_headers).status_code == 422
+    assert auth.patch(f"/v1/users/{ids(auth)['sara']}", json={"role": "center_head"}, headers=club_headers).status_code == 422
+
+    # A Center administrator cannot grant the global admin/Club roles in Center.
+    auth.cookies.clear()
+    assert auth.post("/v1/auth/login", json={"username": "center-role-admin", "password": PW, "portal": "center"}).status_code == 200
+    center_headers = {"X-CSRF-Token": auth.cookies["nemo_csrf"]}
+    assert auth.post("/v1/users", json={"username": "center-admin-escalation", "role": "admin"}, headers=center_headers).status_code == 422
+    assert auth.post("/v1/users", json={"username": "center-club-escalation", "role": "club_head"}, headers=center_headers).status_code == 422
