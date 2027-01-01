@@ -316,7 +316,8 @@ def test_recovery_request_is_non_enumerating_and_token_not_returned(auth):
 
 
 def test_email_change_requires_ownership_confirmation(auth):
-    from app.auth.models import AuthOutbox
+    from datetime import timedelta
+    from app.auth.models import AuthOutbox, utcnow
     from app.auth.outbox import decrypt_outbox_payload
     from urllib.parse import urlparse, parse_qs
     db = next(app.dependency_overrides[get_session]())
