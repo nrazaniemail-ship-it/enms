@@ -59,7 +59,7 @@ export function DailyEnergyPage(){
        <Col xs={12} md={3}><Form.Item name="due_time" label="ساعت موعد" initialValue="10:00" rules={[{required:true}]}><Input placeholder="10:00"/></Form.Item></Col>
        <Col xs={12} md={3}><Form.Item name="due_after_days" label="روز پس از قرائت" initialValue={1}><InputNumber min={0} max={7} style={{width:"100%"}}/></Form.Item></Col>
        <Col xs={12} md={5}><Form.Item name="timezone" label="منطقه زمانی" initialValue="Asia/Tehran"><Select options={[{value:"Asia/Tehran",label:"تهران"},{value:"Asia/Baku",label:"باکو"},{value:"UTC",label:"UTC"}]}/></Form.Item></Col>
-       <Col xs={24} md={4}><Form.Item name="weekdays" label="روزهای فعالیت" initialValue={[1,2,3,4,5,6,7]}><Select mode="multiple" options={["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"].map((v,i)=>({value:i+1,label:v}))}/></Form.Item></Col>
+       <Col xs={24} md={4}><Form.Item name="weekdays" label="روزهای فعالیت" initialValue={[1,2,3,4,5,6,7]}><Select mode="multiple" options={["دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه","شنبه","یکشنبه"].map((v,i)=>({value:i+1,label:v}))}/></Form.Item></Col>
       </Row><Button type="primary" htmlType="submit" loading={busy}>ذخیره موعد</Button>
      </Form>
     </Card>
