@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router";
 import { API_CONFIGURED, api, setCsrfToken } from "./api";
 
 type Portal = "center" | "club";
-type Identity = { id: number; username: string; email?: string; role: string; portal: Portal; must_change_password: boolean };
+type Identity = { id: number; username: string; display_name?: string; email?: string; role: string; portal: Portal; must_change_password: boolean };
 type LoginValues = { username: string; password: string; otp?: string; recovery_code?: string };
 type PasswordValues = { current_password: string; new_password: string; confirm_password: string };
 type RecoveryValues = { identifier: string };
