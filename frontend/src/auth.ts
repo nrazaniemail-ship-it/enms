@@ -2,7 +2,7 @@ import type { AuthProvider } from "@refinedev/core";
 import { API_CONFIGURED, api } from "./api";
 
 export interface NemoIdentity {
-  id: number;
+  id: string;
   username: string;
   role: "admin" | "energy_manager" | "plant_engineer" | "operator" | "auditor" | "executive";
   tenant_id: number;
@@ -14,7 +14,7 @@ async function readIdentity(): Promise<NemoIdentity | null> {
   if (response.status === 401) return null;
   if (!response.ok) throw new Error("دریافت هویت ناموفق بود (" + response.status + ")");
   const data = await response.json() as Omit<NemoIdentity, "id">;
-  return { ...data, id: data.tenant_id };
+  return { ...data, id: data.username };
 }
 
 /** Real cookie-session authentication. Backend remains the authority for identity and permissions. */
