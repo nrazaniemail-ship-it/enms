@@ -23,6 +23,8 @@ class MeterIn(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     carrier: str = Field(min_length=2, max_length=32)
     unit: str = Field(min_length=1, max_length=16)
+    min_daily_value: Decimal | None = Field(default=None, ge=0, max_digits=20, decimal_places=4)
+    max_daily_value: Decimal | None = Field(default=None, ge=0, max_digits=20, decimal_places=4)
 
 
 class ScheduleIn(BaseModel):
@@ -63,7 +65,8 @@ def list_meters(tenant_id: int = Depends(reader), db: Session = Depends(get_sess
         schedules = db.scalars(select(MeterSubmissionSchedule).where(
             MeterSubmissionSchedule.tenant_id == tenant_id, MeterSubmissionSchedule.meter_id == m.id))
         out.append(dict(id=m.id, boundary_id=m.boundary_id, code=m.code, name=m.name, carrier=m.carrier,
-                        unit=m.unit, active=m.active, schedules=[dict(id=s.id, shift_code=s.shift_code,
+                        unit=m.unit, min_daily_value=str(m.min_daily_value) if m.min_daily_value is not None else None,
+                        max_daily_value=str(m.max_daily_value) if m.max_daily_value is not None else None, active=m.active, schedules=[dict(id=s.id, shift_code=s.shift_code,
                         due_time=s.due_time, due_after_days=s.due_after_days, timezone=s.timezone,
                         weekdays=s.weekdays, active=s.active) for s in schedules]))
     return out
@@ -71,6 +74,8 @@ def list_meters(tenant_id: int = Depends(reader), db: Session = Depends(get_sess
 
 @router.post("/meters", status_code=201)
 def create_meter(body: MeterIn, ctx: Ctx = Depends(writer), db: Session = Depends(get_session)):
+    if body.min_daily_value is not None and body.max_daily_value is not None and body.min_daily_value > body.max_daily_value:
+        raise HTTPException(422, "minimum daily value cannot exceed maximum")
     boundary = db.get(EnergyBoundary, body.boundary_id)
     if boundary is None or boundary.tenant_id != ctx.session.tenant_id:
         raise HTTPException(404, "energy boundary not found")
@@ -136,7 +141,17 @@ def create_reading(body: ReadingIn, ctx: Ctx = Depends(writer), db: Session = De
         alert.status, alert.updated_at = "resolved", submitted_at
         alert.resolved_by = ctx.user.username
         alert.note = "Resolved automatically when the missing reading was submitted."
-    else:
+    if m.min_daily_value is not None and body.value < m.min_daily_value:
+        db.add(EnergyDataAlert(tenant_id=m.tenant_id, meter_id=m.id, reading_date=body.reading_date,
+                               shift_code=body.shift_code, code="DAILY_LOW", severity="warning", status="open",
+                               due_at=submitted_at, created_at=submitted_at, updated_at=submitted_at,
+                               note=f"مصرف ثبت‌شده کمتر از حد پایین تعریف‌شده ({m.min_daily_value} {m.unit}) است."))
+    if m.max_daily_value is not None and body.value > m.max_daily_value:
+        db.add(EnergyDataAlert(tenant_id=m.tenant_id, meter_id=m.id, reading_date=body.reading_date,
+                               shift_code=body.shift_code, code="DAILY_SPIKE", severity="critical", status="open",
+                               due_at=submitted_at, created_at=submitted_at, updated_at=submitted_at,
+                               note=f"مصرف ثبت‌شده از حد بالای تعریف‌شده ({m.max_daily_value} {m.unit}) عبور کرده است."))
+    if not (alert and alert.status in ("open", "acknowledged")):
         due_local = datetime.combine(body.reading_date + timedelta(days=schedule.due_after_days),
                                      time(*map(int, schedule.due_time.split(":"))),
                                      tzinfo=ZoneInfo(schedule.timezone))
