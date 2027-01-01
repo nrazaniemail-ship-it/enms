@@ -269,6 +269,8 @@ def test_session_rotation_replay_revokes_entire_family(auth):
     assert old.replaced_by_id == new.id and old.family_id == new.family_id
     auth.cookies.set("nemo_session", old_token)
     assert auth.get("/v1/auth/me").status_code == 401
+    from app.db import bind_tenant
+    bind_tenant(db, old.tenant_id)
     auth.cookies.set("nemo_session", new_token)
     assert auth.get("/v1/auth/me").status_code == 401
     assert db.scalar(select(SecurityEvent).where(SecurityEvent.kind == "session_replay")) is not None
