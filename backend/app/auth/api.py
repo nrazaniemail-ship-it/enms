@@ -7,7 +7,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from app.auth.advanced_security import (consume_recovery_code, decrypt_secret, encrypt_secret,
-                                        hash_recovery_codes, new_recovery_codes, new_secret, totp, verify_totp)
+                                        hash_recovery_codes, matching_totp_counter, new_recovery_codes, new_secret, totp, verify_totp)
 from app.auth.core import COOKIE, CSRF_COOKIE, Ctx, current, hasher, portal_admin, sha, verify
 from app.auth.models import AuthSession, Membership, SecurityEvent, User, utcnow
 from app.config import get_settings
@@ -81,7 +81,10 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
     if user.mfa_enabled:
         valid = False
         if body.otp and user.mfa_secret_encrypted:
-            valid = verify_totp(decrypt_secret(user.mfa_secret_encrypted), body.otp)
+            counter = matching_totp_counter(decrypt_secret(user.mfa_secret_encrypted), body.otp, last_counter=user.mfa_last_counter)
+            valid = counter is not None
+            if valid:
+                user.mfa_last_counter = counter
         elif body.recovery_code:
             valid = consume_recovery_code(user, body.recovery_code)
             if valid:
@@ -172,12 +175,14 @@ def mfa_start(body: MfaStart, request: Request, ctx: Ctx = Depends(current),
 def mfa_confirm(body: MfaProof, request: Request, ctx: Ctx = Depends(current),
                 db: Session = Depends(get_session)):
     user = db.get(User, ctx.user.id)
-    if not user.mfa_secret_encrypted or not verify_totp(decrypt_secret(user.mfa_secret_encrypted), body.code):
+    counter = matching_totp_counter(decrypt_secret(user.mfa_secret_encrypted), body.code) if user.mfa_secret_encrypted else None
+    if counter is None:
         _event(db, request, "mfa_enrollment_failed", user.id)
         db.commit()
         raise HTTPException(400, "invalid code")
     codes = new_recovery_codes()
     user.mfa_enabled = True
+    user.mfa_last_counter = counter
     user.recovery_code_hashes = hash_recovery_codes(codes)
     _event(db, request, "mfa_enabled", user.id)
     db.commit()
@@ -188,10 +193,24 @@ def mfa_confirm(body: MfaProof, request: Request, ctx: Ctx = Depends(current),
 def mfa_disable(body: MfaProof, request: Request, response: Response, ctx: Ctx = Depends(current),
                 db: Session = Depends(get_session)):
     user = db.get(User, ctx.user.id)
-    if not user.mfa_enabled or not user.mfa_secret_encrypted or not verify_totp(decrypt_secret(user.mfa_secret_encrypted), body.code):
+    counter = matching_totp_counter(decrypt_secret(user.mfa_secret_encrypted), body.code, last_counter=user.mfa_last_counter) if user.mfa_secret_encrypted else None
+    if not user.mfa_enabled or counter is None:
         raise HTTPException(400, "invalid code")
-    user.mfa_enabled, user.mfa_secret_encrypted, user.recovery_code_hashes = False, None, []
+    user.mfa_enabled, user.mfa_secret_encrypted, user.recovery_code_hashes, user.mfa_last_counter = False, None, [], None
     _end(db, request, response, ctx, "mfa_disabled")
+
+
+
+
+@router.get("/security/events")
+def security_events(ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
+    rows = db.execute(
+        select(SecurityEvent).join(Membership, Membership.user_id == SecurityEvent.user_id)
+        .where(Membership.tenant_id == ctx.session.tenant_id, Membership.portal == ctx.session.portal)
+        .order_by(SecurityEvent.at.desc()).limit(100)
+    ).scalars().unique().all()
+    return [{"id": row.id, "kind": row.kind, "user_id": row.user_id,
+             "actor_id": row.actor_id, "at": row.at.isoformat(), "ip": row.ip} for row in rows]
 
 
 @router.post("/recovery/admin-issue/{user_id}")
