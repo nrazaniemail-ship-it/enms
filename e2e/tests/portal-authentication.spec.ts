@@ -92,7 +92,7 @@ test("activation email link lets a user set a password without exposing the toke
     received = route.request().postDataJSON() as { token: string; new_password: string };
     return route.fulfill({ status: 204 });
   });
-  await page.goto("reset-password?purpose=activation&token=opaque-one-time-token-value");
+  await page.goto("reset-password?purpose=activation#token=opaque-one-time-token-value");
   await page.getByLabel("رمز عبور جدید").fill("new-strong-password-2027");
   await page.getByLabel("تکرار رمز عبور جدید").fill("new-strong-password-2027");
   await page.getByRole("button", { name: "ثبت رمز جدید" }).click();
@@ -107,7 +107,7 @@ test("email change link verifies ownership without asking for a password", async
     received = route.request().postDataJSON() as { token: string };
     return route.fulfill({ status: 204 });
   });
-  await page.goto("reset-password?purpose=email_change&token=email-verification-token");
+  await page.goto("reset-password?purpose=email_change#token=email-verification-token");
   await page.getByRole("button", { name: "تأیید نشانی ایمیل" }).click();
   await expect(page.getByText("نشانی ایمیل با موفقیت تأیید شد.")).toBeVisible();
   expect(received).toEqual({ token: "email-verification-token" });
