@@ -84,8 +84,18 @@ CATALOG = [
          title="Calculation methods for energy efficiency (title to verify)", title_fa="روش‌های محاسبهٔ بهره‌وری انرژی",
          role_fa="مقیاس کلان (کشور و منطقه)؛ کم‌ربط به نمو."),
 ]
+DETAILED_PATH_SLUGS = {"iso-50001", "iso-50006", "iso-50002-1", "iso-50002-3"}
+STARTER_PATH_SLUGS = {
+    "iso-50002-2", "iso-50004", "iso-50005", "iso-50007", "iso-50009",
+    "iso-pas-50010", "iso-ts-50011", "iso-50014", "iso-50015", "iso-50046", "iso-50047",
+}
+
 for _c in CATALOG:
     _c.setdefault("path_available", False)
+    if _c["slug"] in STARTER_PATH_SLUGS:
+        _c["path_available"] = True
+    _c["path_level"] = ("detailed" if _c["slug"] in DETAILED_PATH_SLUGS
+                        else "starter" if _c["slug"] in STARTER_PATH_SLUGS else "unavailable")
     _c["verified_on"] = VERIFIED_ON if _c["verified"] else None
 
 
