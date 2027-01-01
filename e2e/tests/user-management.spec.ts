@@ -15,29 +15,17 @@ async function createAndEditProfile(
   await page.getByRole("button", { name: "پروفایل جدید" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("پروفایل جدید")).toBeVisible();
+  // Wait for Ant Design Modal afterOpenChange to reset and initialize its form.
+  await page.waitForTimeout(500);
   await dialog.getByLabel("نام و نام خانوادگی").fill(originalName);
   await dialog.getByLabel("ایمیل (نام کاربری ورود)").fill(email);
-  await expect(dialog.locator(".ant-select-selection-item").first()).toBeVisible();
+  await expect(dialog.getByLabel("نام و نام خانوادگی")).toHaveValue(originalName);
+  await expect(dialog.getByLabel("ایمیل (نام کاربری ورود)")).toHaveValue(email);
 
   if (portal === "club") {
     await dialog.getByLabel("سازمان مربوطه").fill("سازمان آزمایشی E2E");
   }
   await dialog.getByRole("button", { name: "ذخیره" }).click();
-  await page.waitForTimeout(300);
-  if (await dialog.isVisible()) {
-    const debug = {
-      portal,
-      validationErrors: await dialog.locator(".ant-form-item-explain-error").allTextContents(),
-      notices: await page.locator(".ant-message-notice-content").allTextContents(),
-      inputs: await dialog.locator("input").evaluateAll((els) => els.map((el) => ({
-        id: (el as HTMLInputElement).id,
-        value: (el as HTMLInputElement).value,
-        name: (el as HTMLInputElement).name,
-      }))),
-      selected: await dialog.locator(".ant-select-selection-item").allTextContents(),
-    };
-    console.log("USER_FORM_DEBUG", JSON.stringify(debug));
-  }
   await expect(dialog).toBeHidden();
 
   const profileLink = page.getByRole("button", { name: `پروفایل ${originalName}` });
@@ -48,7 +36,9 @@ async function createAndEditProfile(
   await page.getByRole("button", { name: "ویرایش" }).click();
   const editDialog = page.getByRole("dialog");
   await expect(editDialog.getByText("ویرایش پروفایل")).toBeVisible();
+  await page.waitForTimeout(500);
   await editDialog.getByLabel("نام و نام خانوادگی").fill(editedName);
+  await expect(editDialog.getByLabel("نام و نام خانوادگی")).toHaveValue(editedName);
   await editDialog.getByRole("button", { name: "ذخیره" }).click();
   await expect(editDialog).toBeHidden();
 
