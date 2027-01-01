@@ -60,8 +60,8 @@ test("local backup exports, restores and rejects cross-portal data", async ({ pa
   await page.goto("org/projects");
   const result = await page.evaluate(async () => {
     const local = await import("/src/localFirst.ts");
-    const response = await local.localFirstFetch("/v1/daily-energy/meters", "POST", {
-      headers: { "Content-Type": "application/json" },
+    const response = await local.localFirstFetch("/v1/daily-energy/meters", {
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ boundary_id: 1, code: "BACKUP-01", name: "کنتور پشتیبان", carrier: "electricity", unit: "kWh" }),
     });
     const created = await response.json();
