@@ -165,7 +165,7 @@ def reset_all_passwords(request: Request, ctx: Ctx = Depends(portal_admin), db: 
         user.mfa_enabled, user.mfa_secret_encrypted, user.mfa_last_counter = False, None, None
         user.mfa_pending_expires_at, user.recovery_code_hashes = None, []
         user.failed_count, user.locked_until = 0, None
-        enqueue_auth_email(db, user.email, token, "recovery", ctx.session.tenant_id)
+        enqueue_auth_email(db, user.email, token, "recovery")
     user_ids = [user.id for user in rows]
     if user_ids:
         db.execute(update(AuthSession).where(
