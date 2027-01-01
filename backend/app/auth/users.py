@@ -128,7 +128,7 @@ def reset_all_passwords(request: Request, ctx: Ctx = Depends(portal_admin), db: 
         token = secrets.token_urlsafe(32)
         user.password_hash = hasher.hash(secrets.token_urlsafe(48))
         user.must_change_password = False
-        user.recovery_token_hash = __import__("hashlib").sha256(token.encode()).hexdigest()
+        user.recovery_token_hash = sha(token)
         user.recovery_token_expires_at = now + timedelta(minutes=20)
         user.recovery_token_portal, user.recovery_token_tenant_id = ctx.session.portal, ctx.session.tenant_id
         user.mfa_enabled, user.mfa_secret_encrypted, user.mfa_last_counter = False, None, None
