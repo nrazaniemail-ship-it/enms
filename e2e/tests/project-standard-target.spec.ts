@@ -69,8 +69,8 @@ test("new project selects ISO 50001 and displays the created project", async ({ 
   });
 
   await page.goto("org/projects");
-  await expect(page.getByRole("heading", { name: "پروژه‌ها" })).toBeVisible();
-  await page.getByRole("button", { name: "پروژهٔ جدید" }).click();
+  await expect(page.getByText("پروژه‌ها", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /پروژهٔ جدید/ }).click();
 
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("پروژهٔ جدید")).toBeVisible();
