@@ -1,4 +1,13 @@
-import type {\n  BaseRecord,\n  CreateParams,\n  CustomParams,\n  DataProvider,\n  DeleteOneParams,\n  GetManyParams,\n  GetOneParams,\n  UpdateParams,\n} from "@refinedev/core";
+import type {
+  BaseRecord,
+  CreateParams,
+  CustomParams,
+  DataProvider,
+  DeleteOneParams,
+  GetManyParams,
+  GetOneParams,
+  UpdateParams,
+} from "@refinedev/core";
 import { api } from "./api";
 
 /**
@@ -76,12 +85,14 @@ const dataProvider: DataProvider = {
     return { data: rows, total: Number.isFinite(total) ? total : rows.length };
   },
 
-  getOne: async <TData extends BaseRecord = BaseRecord>(params: GetOneParams) => {\n    const { resource, id } = params;
+  getOne: async <TData extends BaseRecord = BaseRecord>(params: GetOneParams) => {
+    const { resource, id } = params;
     const response = await api(`${endpointFor(resource)}/${encodeURIComponent(String(id))}`);
     return { data: await readResponse(response) as TData };
   },
 
-  getMany: async <TData extends BaseRecord = BaseRecord>(params: GetManyParams) => {\n    const { resource, ids } = params;
+  getMany: async <TData extends BaseRecord = BaseRecord>(params: GetManyParams) => {
+    const { resource, ids } = params;
     const data = await Promise.all(ids.map(async (id) => {
       const response = await api(`${endpointFor(resource)}/${encodeURIComponent(String(id))}`);
       return await readResponse(response) as TData;
@@ -89,7 +100,8 @@ const dataProvider: DataProvider = {
     return { data };
   },
 
-  create: async <TData extends BaseRecord = BaseRecord, TVariables = {}>(params: CreateParams<TVariables>) => {\n    const { resource, variables } = params;
+  create: async <TData extends BaseRecord = BaseRecord, TVariables = {}>(params: CreateParams<TVariables>) => {
+    const { resource, variables } = params;
     const response = await api(endpointFor(resource), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -98,7 +110,8 @@ const dataProvider: DataProvider = {
     return { data: await readResponse(response) as TData };
   },
 
-  update: async <TData extends BaseRecord = BaseRecord, TVariables = {}>(params: UpdateParams<TVariables>) => {\n    const { resource, id, variables } = params;
+  update: async <TData extends BaseRecord = BaseRecord, TVariables = {}>(params: UpdateParams<TVariables>) => {
+    const { resource, id, variables } = params;
     const response = await api(`${endpointFor(resource)}/${encodeURIComponent(String(id))}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -107,12 +120,14 @@ const dataProvider: DataProvider = {
     return { data: await readResponse(response) as TData };
   },
 
-  deleteOne: async <TData extends BaseRecord = BaseRecord, TVariables = {}>(params: DeleteOneParams<TVariables>) => {\n    const { resource, id } = params;
+  deleteOne: async <TData extends BaseRecord = BaseRecord, TVariables = {}>(params: DeleteOneParams<TVariables>) => {
+    const { resource, id } = params;
     const response = await api(`${endpointFor(resource)}/${encodeURIComponent(String(id))}`, { method: "DELETE" });
     return { data: (await readResponse(response) ?? { id }) as TData };
   },
 
-  custom: async <TData extends BaseRecord = BaseRecord, TQuery = unknown, TPayload = unknown>(params: CustomParams<TQuery, TPayload>) => {\n    const { url, method, payload, query, headers } = params;
+  custom: async <TData extends BaseRecord = BaseRecord, TQuery = unknown, TPayload = unknown>(params: CustomParams<TQuery, TPayload>) => {
+    const { url, method, payload, query, headers } = params;
     const target = new URL(url, window.location.origin);
     Object.entries(query ?? {}).forEach(([key, value]) => {
       if (value !== undefined && value !== null) target.searchParams.set(key, String(value));
