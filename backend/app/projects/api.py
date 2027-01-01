@@ -41,7 +41,7 @@ WORK = {"todo", "doing", "blocked"}   # setting one of these (or editing the not
 class NewProject(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     standard: str
-    supply_chain_position: str = Field(min_length=2, max_length=48)
+    supply_chain_position: str | None = Field(default=None, min_length=2, max_length=48)
     goal: str = Field(pattern="^(implementation|certification)$")
     target_date: date | None = None
 
@@ -106,7 +106,7 @@ def _progress(steps) -> dict:
 
 @router.post("/v1/projects", status_code=201)
 def create_project(body: NewProject, ctx: Ctx = Depends(approver), db: Session = Depends(get_session)):
-    if body.supply_chain_position not in STEEL_CHAIN_POSITIONS:
+    if body.supply_chain_position is not None and body.supply_chain_position not in STEEL_CHAIN_POSITIONS:
         raise HTTPException(422, "unknown steel supply-chain position")
     entry = catalog.get(body.standard)
     if entry is None:
