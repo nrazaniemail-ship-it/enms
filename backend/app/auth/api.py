@@ -181,14 +181,14 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
     opts = dict(max_age=ttl, secure=cfg.cookie_secure, samesite=cfg.cookie_samesite)
     response.set_cookie(COOKIE, token, httponly=True, **opts)
     response.set_cookie(CSRF_COOKIE, csrf, **opts)
-    return {"email": user.email or user.username, "username": user.username, "role": member.role, "portal": member.portal,
+    return {"email": user.email or user.username, "username": user.username, "display_name": user.display_name, "role": member.role, "portal": member.portal,
             "must_change_password": user.must_change_password, "mfa_required": user.mfa_enabled,
             "csrf_token": csrf}
 
 
 @router.get("/me")
 def me(ctx: Ctx = Depends(current)):
-    return {"id": ctx.user.id, "email": ctx.user.email or ctx.user.username, "username": ctx.user.username, "role": ctx.role,
+    return {"id": ctx.user.id, "email": ctx.user.email or ctx.user.username, "username": ctx.user.username, "display_name": ctx.user.display_name, "role": ctx.role,
             "tenant_id": ctx.session.tenant_id, "portal": ctx.session.portal,
             "must_change_password": ctx.user.must_change_password, "mfa_enabled": ctx.user.mfa_enabled,
             "csrf_token": ctx.csrf_token}
