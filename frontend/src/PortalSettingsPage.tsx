@@ -135,7 +135,6 @@ function AccessTab() {
     <Alert type="info" showIcon message="ماتریس نقش‌های فعلی API"
       description="این جدول وضعیت مجوزهای پیاده‌سازی‌شده در Backend را نمایش می‌دهد و قابل ویرایش از رابط کاربری نیست؛ کنترل دسترسی واقعی در سرور اعمال می‌شود." />
     <Card size="small" title="نقش‌ها و سطح دسترسی"><Table<RoleRow> rowKey="role" size="small" pagination={false} dataSource={roleRows} columns={columns} scroll={{ x: true }} /></Card>
-    <Card size="small" title="مدیریت کاربران"><UsersPage /></Card>
   </Space>;
 }
 
