@@ -37,7 +37,7 @@ The identity service is independent from browser-local energy workspaces. The Ce
    python -m app.auth.cli club-admin 200 admin club
    \`\`\`
    The CLI prompts for a secure bootstrap password (12+ characters). The portal administrator can then use «بازنشانی رمز همه کاربران» in the relevant portal to issue the approved temporary password to every account in that portal. This revokes active sessions and forces password rotation at next login.
-6. New accounts created from the portal user directory receive the temporary password automatically and must change it before accessing application APIs.
+6. New accounts created from the portal user directory receive a cryptographically random, single-use activation grant valid for 20 minutes. The user redeems it to set a private password; the shared temporary password is no longer used for new accounts or admin resets.
 
 ### Security behaviour
 
