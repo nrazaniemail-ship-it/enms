@@ -179,12 +179,12 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
       form.resetFields();
       if (target && target !== "new") form.setFieldsValue({
         name: target.name, email: target.email, phone: target.phone, nationalId: target.nationalId, role: target.role,
-        roles: target.roles, directoryType: target.directoryType, organization: target.organization,
+        roles: target.roles.filter((r) => r !== target.role), directoryType: target.directoryType, organization: target.organization,
         specialties: target.specialties, experienceYears: target.experienceYears,
         declarationExperience: target.declarationExperience, assessmentExperience: target.assessmentExperience,
         qualificationStatus: target.qualificationStatus, active: target.active,
       });
-      else form.setFieldsValue({ role: center ? "assessor" : "declaration_editor", roles: ["assessor"], directoryType: "assessor", active: true, specialties: [], declarationExperience: 0, assessmentExperience: 0 });
+      else form.setFieldsValue({ role: center ? "assessor" : "declaration_editor", roles: [], directoryType: "assessor", active: true, specialties: [], declarationExperience: 0, assessmentExperience: 0 });
     }}>
     {holder}
     <Form form={form} layout="vertical" requiredMark={false}>
@@ -275,10 +275,12 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
   </div>;
   const roleOptions = Object.entries(center ? CENTER_ROLES : ROLES);
   const assignRole = (code: string, active: boolean) => update((u) => {
-    const roles = active ? u.roles.filter((r) => r !== code) : Array.from(new Set([...u.roles, code]));
+    const roles = center
+      ? (active ? u.roles.filter((r) => r !== code) : Array.from(new Set([...u.roles, code])))
+      : [code];
     const primary = center
       ? ["center_head", "lead_assessor", "assessor", "excellence_officer", "center_staff"].find((r) => roles.includes(r)) ?? u.role
-      : u.role;
+      : code;
     return {
       ...u, roles, role: primary,
       code: preserveOrReissueCode(u, portal, primary, roles, u.directoryType, readUsers(portal)),
