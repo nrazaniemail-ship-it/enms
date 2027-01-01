@@ -235,7 +235,6 @@ export function PortalSettingsPage({ portal }: { portal: Portal }) {
     { key: "about", label: "راهنما و درباره", children: <AboutTab portal={portal} /> },
   ];
   return <div className="page-stack" style={{ padding: 24 }}>
-    {holder}
     <PageHeading
       title={portal === "center" ? "تنظیمات مرکز انرژی" : "تنظیمات باشگاه انرژی"}
       subtitle={portal === "center"
