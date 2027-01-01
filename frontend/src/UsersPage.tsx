@@ -173,7 +173,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
       onSaved();
     } catch (error) {
       if (error && typeof error === "object" && "errorFields" in error) return;
-      api.error(error instanceof Error ? error.message : "ذخیره پروفایل انجام نشد.");
+      toast.error(error instanceof Error ? error.message : "ذخیره پروفایل انجام نشد.");
     } finally { setSaving(false); }
   };
   return <Modal open={target !== null} title={target === "new" ? "پروفایل جدید" : "ویرایش پروفایل"}
