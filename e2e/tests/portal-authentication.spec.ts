@@ -129,6 +129,7 @@ test("user provisioning keeps username distinct from contact email and never sho
   });
   await page.goto("org/users");
   await page.getByRole("button", { name: "پروفایل جدید" }).click();
+  await expect(page.locator(".ant-select-selection-item").filter({ hasText: "تدوینگر اظهارنامه" })).toBeVisible();
   await page.getByLabel("نام و نام خانوادگی").fill("کاربر آزمایشی");
   await page.getByLabel("نام کاربری ورود").fill("steel.operator");
   await page.getByLabel("ایمیل تماس و دریافت دعوت‌نامه").fill("operator@example.test");
