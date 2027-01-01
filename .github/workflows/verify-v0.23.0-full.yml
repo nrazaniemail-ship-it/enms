@@ -1,0 +1,50 @@
+name: verify-v0.23.0-full
+on:
+  push:
+    branches:
+      - verify/v0.23.0-full-build
+jobs:
+  backend-sqlite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "backend[dev]"
+      - run: cd backend && python -m pytest -ra
+  backend-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nemo
+          POSTGRES_PASSWORD: nemo_test
+          POSTGRES_DB: nemo_test
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U nemo" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NEMO_TEST_DATABASE_URL: postgresql+psycopg://nemo:nemo_test@localhost:5432/nemo_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "backend[dev,postgres]"
+      - run: cd backend && python -m pytest -ra
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
