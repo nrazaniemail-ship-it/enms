@@ -17,6 +17,9 @@ def upgrade():
     op.execute("ALTER TABLE security_event ENABLE ROW LEVEL SECURITY")
     op.execute("ALTER TABLE security_event FORCE ROW LEVEL SECURITY")
     op.execute(f"CREATE POLICY security_event_read ON security_event FOR SELECT USING ({EXPR})")
+    # Pre-authentication IP throttling may read only failed-login rows for the
+    # source IP explicitly bound by the login handler, never the global event log.
+    op.execute("CREATE POLICY security_event_ip_throttle ON security_event FOR SELECT USING (kind = 'login_failed' AND ip = nullif(current_setting('app.client_ip', true), ''))")
     op.execute("CREATE POLICY security_event_insert ON security_event FOR INSERT WITH CHECK (true)")
     op.execute(f"CREATE POLICY security_event_update ON security_event FOR UPDATE USING ({EXPR}) WITH CHECK ({EXPR})")
 
@@ -28,6 +31,7 @@ def downgrade():
         return
     op.execute("DROP POLICY IF EXISTS security_event_update ON security_event")
     op.execute("DROP POLICY IF EXISTS security_event_insert ON security_event")
+    op.execute("DROP POLICY IF EXISTS security_event_ip_throttle ON security_event")
     op.execute("DROP POLICY IF EXISTS security_event_read ON security_event")
     op.execute("ALTER TABLE security_event NO FORCE ROW LEVEL SECURITY")
     op.execute("ALTER TABLE security_event DISABLE ROW LEVEL SECURITY")
