@@ -53,7 +53,7 @@ def downgrade():
     op.drop_table("auth_login_bucket")
     op.drop_index("ix_auth_outbox_ready", table_name="auth_outbox")
     op.drop_table("auth_outbox")
-    op.drop_index("ix_auth_session_family", table_name="auth_session")
+    op.drop_index("ix_auth_session_family_id", table_name="auth_session")
     op.drop_column("auth_session", "replaced_by_id")
     op.drop_column("auth_session", "purpose")
     op.drop_column("auth_session", "family_id")
