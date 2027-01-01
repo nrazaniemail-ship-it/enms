@@ -5,7 +5,7 @@ Identity tables are deliberately NOT covered: they are read BEFORE the organisat
 by application-level checks only. Business data is covered."""
 from sqlalchemy import MetaData
 
-IDENTITY_TABLES = {"auth_session", "membership"}     # (app_user and security_event have no tenant_id at all)
+IDENTITY_TABLES = {"auth_session", "membership", "security_event"}  # dedicated pre-auth-safe RLS is installed by migration 0021     # (app_user and security_event have no tenant_id at all)
 SETTING = "app.tenant_id"
 _EXPR = f"tenant_id = nullif(current_setting('{SETTING}', true), '')::bigint"   # NULL (= no row) when nothing is bound
 
