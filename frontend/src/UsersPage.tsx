@@ -42,7 +42,7 @@ const CENTER_ROLES: Record<string, string> = {
   center_staff: "کارشناس مرکز", excellence_officer: "مسئول تعالی سازمان",
 };
 export const ROLES: Record<string, string> = {
-  club_head: "مسئول باشگاه تعالی", lead_assessor: "سرارزیاب", assessor: "ارزیاب", declaration_editor: "تدوینگر اظهارنامه",
+  club_head: "مسئول باشگاه انرژی", lead_assessor: "سرارزیاب", assessor: "ارزیاب", declaration_editor: "تدوینگر اظهارنامه",
   admin: "مدیر سامانه", energy_manager: "مدیر انرژی", plant_engineer: "مهندس واحد",
   operator: "اپراتور", auditor: "ممیز", executive: "مدیر ارشد (فقط مشاهده)",
 };
