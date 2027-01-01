@@ -9,6 +9,7 @@ import { authProvider } from "./auth";
 import dataProvider from "./dataProvider";
 import { resources } from "./resources";
 import { LandingPage } from "./LandingPage";
+import { ResetPasswordPage } from "./ResetPasswordPage";
 import { PortalAuthGate } from "./PortalAuthGate";
 import { CenterPortalProvider, ClubPortalProvider } from "./PortalContexts";
 import { CenterEnergyShell, EnergyClubShell } from "./PortalShells";
@@ -59,6 +60,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/provider/*" element={<CenterPortalRoot />} />
           <Route path="/club/*" element={<ClubPortalRoot />} />
           <Route path="/org/*" element={<ClubPortalRoot />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/login" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

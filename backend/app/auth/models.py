@@ -1,7 +1,7 @@
 """Native identity tables. All timestamps are naive UTC. Raw passwords/tokens are never stored."""
 from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -14,9 +14,19 @@ def utcnow() -> datetime:
 
 class User(Base):
     __tablename__ = "app_user"
-    __table_args__ = (Index("ix_app_user_recovery_token", "recovery_token_hash"),)
+    __table_args__ = (
+        Index("ix_app_user_recovery_token", "recovery_token_hash"),
+        Index("uq_app_user_email", "email", unique=True),
+        Index("uq_app_user_pending_email", "pending_email", unique=True),
+    )
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
+    # Username is the sole login identifier; display_name is the profile label and email is delivery-only.
     username: Mapped[str] = mapped_column(String(64), unique=True)
+    display_name: Mapped[str | None] = mapped_column(String(120))
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    pending_email: Mapped[str | None] = mapped_column(String(254))
+    email_change_token_hash: Mapped[str | None] = mapped_column(String(64))
+    email_change_expires_at: Mapped[datetime | None] = mapped_column(DateTime)
     password_hash: Mapped[str] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     failed_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -64,6 +74,34 @@ class AuthSession(Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_ip: Mapped[str | None] = mapped_column(String(64))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    family_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    purpose: Mapped[str] = mapped_column(String(24), default="standard")
+    replaced_by_id: Mapped[int | None] = mapped_column(BigInteger)
+
+
+class AuthOutbox(Base):
+    __tablename__ = "auth_outbox"
+    __table_args__ = (Index("ix_auth_outbox_ready", "status", "available_at", "id"),)
+    id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(40))
+    recipient: Mapped[str] = mapped_column(String(254))
+    payload_encrypted: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    available_at: Mapped[datetime] = mapped_column(DateTime)
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class AuthLoginBucket(Base):
+    __tablename__ = "auth_login_bucket"
+    __table_args__ = (Index("ix_auth_login_bucket_blocked", "blocked_until"),)
+    key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window_started_at: Mapped[datetime] = mapped_column(DateTime)
+    failures: Mapped[int] = mapped_column(Integer, default=0)
+    blocked_until: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class SecurityEvent(Base):
