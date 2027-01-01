@@ -5,8 +5,8 @@ export async function mockPortalSession(page: Page) {
   await page.route("**/*", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/v1/auth/me") {
-      const referer = route.request().headers().referer ?? "";
-      const portal = referer.includes("/center") ? "center" : "club";
+      const currentPath = new URL(page.url()).pathname;
+      const portal = currentPath.includes("/center") ? "center" : "club";
       return route.fulfill({
         status: 200,
         contentType: "application/json",
