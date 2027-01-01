@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
 import { useList } from "@refinedev/core";
 import { Alert, Col, Row, Statistic, Tag, Typography } from "antd";
@@ -7,6 +8,18 @@ import type { Standard } from "./ProjectsPage";
 type Project = { id: number; name: string; standard: string; goal: string; target_date: string | null; progress: { done: number; total: number } };
 
 export function DashboardPage() {
+  const [dashboardStyle, setDashboardStyle] = useState<"cards" | "compact" | "analytics">("cards");
+  useEffect(() => {
+    const sync = () => {
+      try {
+        const prefs = JSON.parse(localStorage.getItem("nemo:club:settings") ?? "{}");
+        setDashboardStyle(prefs.dashboardStyle === "compact" || prefs.dashboardStyle === "analytics" ? prefs.dashboardStyle : "cards");
+      } catch { setDashboardStyle("cards"); }
+    };
+    sync();
+    window.addEventListener("nemo-settings-changed", sync);
+    return () => window.removeEventListener("nemo-settings-changed", sync);
+  }, []);
   const projects = useList<Project>({ resource: "projects", pagination: { mode: "off" } });
   const standards = useList<Standard>({ resource: "standards", pagination: { mode: "off" } });
   const rows = projects.result.data ?? [];
@@ -19,13 +32,13 @@ export function DashboardPage() {
   return <PageContainer title="داشبورد مدیریت انرژی" subTitle="نمای کلی پرونده‌های پیاده‌سازی استانداردهای ISO 50000">
     <Alert showIcon type="info" message="نمای مدیریتی نمو"
       description="این داشبورد وضعیت پرونده‌ها و بسته‌های اجرایی را از داده‌های سامانه نمایش می‌دهد. شاخص‌های انرژی و صرفه‌جویی فقط پس از اتصال داده‌های معتبر و روش اندازه‌گیری گزارش خواهند شد." />
-    <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+    <Row gutter={dashboardStyle === "compact" ? [8, 8] : dashboardStyle === "analytics" ? [24, 24] : [16, 16]} style={{ marginTop: 16 }}>
       <Col xs={12} md={6}><ProCard bordered><Statistic title="کل پرونده‌ها" value={rows.length} /></ProCard></Col>
       <Col xs={12} md={6}><ProCard bordered><Statistic title="در حال اجرا" value={active.length} /></ProCard></Col>
       <Col xs={12} md={6}><ProCard bordered><Statistic title="تکمیل‌شده" value={complete} /></ProCard></Col>
       <Col xs={12} md={6}><ProCard bordered><Statistic title="دارای تأخیر" value={due.length} valueStyle={{ color: due.length ? "#cf1322" : undefined }} /></ProCard></Col>
     </Row>
-    <Row gutter={[16, 16]} style={{ marginTop: 4 }}>
+    <Row gutter={dashboardStyle === "compact" ? [8, 8] : dashboardStyle === "analytics" ? [24, 24] : [16, 16]} style={{ marginTop: 4 }}>
       <Col xs={24} md={12}><ProCard bordered title="خانواده استانداردها">
         <Typography.Paragraph>استانداردهای شناخته‌شده: <strong>{standardCount.toLocaleString("fa-IR")}</strong></Typography.Paragraph>
         <Typography.Paragraph>دارای بسته اجرایی: <strong>{readyCount.toLocaleString("fa-IR")}</strong></Typography.Paragraph>
@@ -38,7 +51,7 @@ export function DashboardPage() {
         <Typography.Paragraph><Link to="/org/indicators">شاخص‌های عملکرد انرژی</Link></Typography.Paragraph>
       </ProCard></Col>
     </Row>
-    <ProCard bordered title="پرونده‌های نیازمند توجه" style={{ marginTop: 16 }}>
+    <ProCard bordered title={dashboardStyle === "analytics" ? "تحلیل پرونده‌های نیازمند توجه" : "پرونده‌های نیازمند توجه"} style={{ marginTop: dashboardStyle === "compact" ? 8 : 16 }}>
       {projects.query.isLoading ? "در حال دریافت..." : due.length === 0
         ? <Typography.Text type="secondary">پرونده دارای موعد گذشته ثبت نشده است.</Typography.Text>
         : due.map((p) => <div key={p.id} style={{ padding: "8px 0", borderBottom: "1px solid #f0f0f0" }}>
