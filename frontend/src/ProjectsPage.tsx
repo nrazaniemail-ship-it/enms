@@ -9,7 +9,17 @@ import { api } from "./api";
 export type Standard = { slug: string; code: string; edition: string; title_fa: string; status: string; kind: string;
   certifiable: boolean; verified: boolean; verified_on: string | null; source: string; role_fa: string; path_available: boolean;
   path_level?: "detailed" | "starter" | "unavailable" };
-type Row = { id: number; name: string; standard: string; edition: string; goal: string; target_date: string | null; progress: { done: number; total: number } };
+type Row = { id: number; name: string; standard: string; edition: string; supply_chain_position: string | null; goal: string; target_date: string | null; progress: { done: number; total: number } };
+const STEEL_CHAIN_OPTIONS = [
+  ["iron_ore_mining", "استخراج سنگ‌آهن"], ["concentrate", "تولید کنسانتره"], ["pelletizing", "گندله‌سازی"],
+  ["coking", "کک‌سازی"], ["sintering", "آگلومراسیون"], ["direct_reduction", "احیای مستقیم"],
+  ["ironmaking", "آهن‌سازی (کوره بلند)"], ["steelmaking", "فولادسازی"], ["continuous_casting", "ریخته‌گری مداوم"],
+  ["hot_rolling", "نورد گرم"], ["cold_rolling", "نورد سرد"], ["coating_finishing", "پوشش‌دهی و تکمیل"],
+  ["steel_service_center", "مرکز خدمات و برشکاری فولاد"], ["recycling", "بازیافت و قراضه"],
+  ["industrial_gases", "تولید و تأمین گازهای صنعتی"], ["utilities", "تأسیسات و یوتیلیتی"],
+  ["other", "سایر فعالیت‌های زنجیره فولاد"],
+] as const;
+const CHAIN_LABEL = Object.fromEntries(STEEL_CHAIN_OPTIONS) as Record<string, string>;
 
 export function ProjectsPage() {
   const [searchParams] = useSearchParams();
@@ -49,7 +59,7 @@ export function ProjectsPage() {
       {standardsError && <Alert type="error" showIcon message={standardsError} style={{ marginBottom: 16 }} />}
       <ProTable<Row> rowKey="id" dataSource={projectsResult.data ?? []} loading={projectsQuery.isLoading} search={{ labelWidth: "auto" }} options={false} pagination={{ pageSize: 10, showSizeChanger: true }} scroll={{ x: true }}
         toolBarRender={() => [
-          <ModalForm<{ name: string; standard: string; goal: string; target_date?: string }> key="new" title="پروژهٔ جدید"
+          <ModalForm<{ name: string; standard: string; supply_chain_position: string; goal: string; target_date?: string }> key="new" title="پروژهٔ جدید"
             trigger={<Button type="primary" icon={<PlusOutlined />}>پروژهٔ جدید</Button>} modalProps={{ destroyOnClose: true }}
             initialValues={{ goal: "implementation", standard: searchParams.get("standard") ?? undefined }}
             onFinish={async (v) => {
@@ -90,6 +100,7 @@ export function ProjectsPage() {
           { title: "استاندارد هدف", dataIndex: "standard", valueType: "select",
             valueEnum: Object.fromEntries(stds.map((s) => [s.slug, { text: s.code }])),
             render: (_, r) => <span dir="ltr" title={r.edition}>{standardName(r.standard)}</span> },
+          { title: "جایگاه در زنجیره تأمین", dataIndex: "supply_chain_position", render: (_, r) => CHAIN_LABEL[r.supply_chain_position ?? ""] ?? "—" },
           { title: "هدف", dataIndex: "goal", render: (_, r) => <Tag>{r.goal === "certification" ? "گواهینامه" : "پیاده‌سازی"}</Tag> },
           { title: "پیشرفت فعالیت‌ها", render: (_, r) => <Progress style={{ minWidth: 140 }}
             percent={r.progress.total ? Math.round((100 * r.progress.done) / r.progress.total) : 0}
