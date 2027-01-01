@@ -4,7 +4,7 @@ import { API_CONFIGURED, api, setCsrfToken } from "./api";
 export interface NemoIdentity {
   id: string;
   username: string;
-  role: "admin" | "energy_manager" | "plant_engineer" | "operator" | "auditor" | "executive";
+  role: "admin" | "energy_manager" | "plant_engineer" | "operator" | "auditor" | "executive" | "club_head" | "center_head" | "lead_assessor" | "assessor" | "center_staff" | "excellence_officer" | "declaration_editor";
   tenant_id: number;
   portal: "center" | "club";
   must_change_password: boolean;
