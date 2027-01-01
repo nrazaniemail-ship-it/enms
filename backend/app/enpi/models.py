@@ -19,6 +19,8 @@ class EnpiUserNeed(Base):  # clause 5.2: who uses which indicator for which deci
     decision: Mapped[str] = mapped_column(Text)
     frequency: Mapped[str] = mapped_column(String(16))     # shift|daily|weekly|monthly
     preferred_form: Mapped[str | None] = mapped_column(String(24))
+    created_by: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class EnergyBoundary(Base):  # clause 5.3
@@ -45,6 +47,11 @@ class VariableDefinition(Base):  # clause 5.5: relevant variables and static fac
     unit: Mapped[str | None] = mapped_column(String(24))
     source: Mapped[str | None] = mapped_column(String(160))
     status: Mapped[str] = mapped_column(String(12), default="hypothesis")
+    status_note: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime | None] = mapped_column(DateTime)
+    updated_by: Mapped[str | None] = mapped_column(String(64))
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class EnpiDefinition(Base):  # clause 6
@@ -103,6 +110,12 @@ class NonRoutineEventRow(Base):  # clause 9 maintenance: transparent, approved a
     adjustment: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
     approved_by: Mapped[str | None] = mapped_column(String(64))
     note: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime | None] = mapped_column(DateTime)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime)
+    rejected_by: Mapped[str | None] = mapped_column(String(64))
+    rejected_at: Mapped[datetime | None] = mapped_column(DateTime)
+    reject_reason: Mapped[str | None] = mapped_column(Text)
 
 
 class EnpiValue(Base):  # clause 10: every computed number is traceable
@@ -134,3 +147,24 @@ class DataQualityResult(Base):  # clause 5.6
     completeness: Mapped[Decimal] = mapped_column(Numeric(6, 4))
     flags: Mapped[list] = mapped_column(JSON)
     passed: Mapped[bool] = mapped_column(Boolean)
+
+
+class EnergyFlow(Base):  # clause 5.4: energy flows of a boundary, quantified
+    """One flow into, out of, or inside a boundary. Retired rows stay (history); only active ones count in the balance."""
+    __tablename__ = "energy_flow"
+    id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    boundary_id: Mapped[int] = mapped_column(ForeignKey("energy_boundary.id"), index=True)
+    carrier: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(160))
+    kind: Mapped[str] = mapped_column(String(12))                # input | use | recovered
+    unit: Mapped[str] = mapped_column(String(16))
+    annual_quantity: Mapped[Decimal] = mapped_column(Numeric(18, 3))
+    method: Mapped[str] = mapped_column(String(12))              # metered | calculated | estimated
+    meter_ref: Mapped[str | None] = mapped_column(String(64))
+    note: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime | None] = mapped_column(DateTime)
+    retired_by: Mapped[str | None] = mapped_column(String(64))
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime)
+    retire_reason: Mapped[str | None] = mapped_column(Text)

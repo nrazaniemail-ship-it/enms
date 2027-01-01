@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.models import AuthSession, Membership, User, utcnow
-from app.db import get_session
+from app.db import bind_tenant, get_session
 
 hasher = PasswordHasher()  # Argon2id, library defaults
 COOKIE, CSRF_COOKIE = "nemo_session", "nemo_csrf"
@@ -47,6 +47,7 @@ def current(request: Request, db: Session = Depends(get_session)) -> Ctx:
         raise HTTPException(401, "not authenticated")
     if request.method not in {"GET", "HEAD", "OPTIONS"} and sha(request.headers.get("x-csrf-token", "")) != s.csrf_hash:
         raise HTTPException(403, "CSRF check failed")
+    bind_tenant(db, s.tenant_id)      # from here on, PostgreSQL itself only shows this organisation's rows
     return Ctx(user, s, m.role)
 
 

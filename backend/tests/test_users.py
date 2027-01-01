@@ -11,7 +11,7 @@ PW = "correct-horse-battery"
 
 @pytest.fixture()
 def auth(client):  # noqa: F811
-    for dep in (core.tenant, core.reader, core.writer, core.approver):
+    for dep in (core.tenant, core.reader, core.writer, core.approver, core.admin):
         app.dependency_overrides.pop(dep, None)
     db = next(app.dependency_overrides[get_session]())
     for name, tid, role in [("boss", 1, "admin"), ("sara", 1, "energy_manager"), ("other", 2, "admin")]:
