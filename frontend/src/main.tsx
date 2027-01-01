@@ -11,7 +11,6 @@ import dataProvider from "./dataProvider";
 import { resources } from "./resources";
 import { IndicatorsPage } from "./IndicatorsPage";
 import { RegistersPage } from "./RegistersPage";
-import { SettingsPage } from "./SettingsPage";
 import { ValuePage } from "./ValuePage";
 import { MonitoringPage } from "./MonitoringPage";
 import { ProjectPage } from "./ProjectPage";
@@ -25,6 +24,8 @@ import { UsersPage } from "./UsersPage";
 import { ImportPage } from "./ImportPage";
 import { DashboardPage } from "./DashboardPage";
 import { ClubStandardsPage } from "./ClubStandardsPage";
+import { PortalSettingsPage } from "./PortalSettingsPage";
+import { BankOutlined, ThunderboltOutlined } from "@ant-design/icons";
 
 // Ant Design 5's static APIs use the legacy ReactDOM renderer internally.
 // Bridge that renderer to React 19's createRoot API.
@@ -54,6 +55,11 @@ const queryClient = new QueryClient({
 });
 
 // Navigation is presentation only. Authorization must always be enforced by the API.
+const PORTAL_ENTRIES = [
+  { path: "/center", name: "مرکز انرژی", icon: <BankOutlined /> },
+  { path: "/club", name: "باشگاه انرژی", icon: <ThunderboltOutlined /> },
+];
+
 const MENUS = {
   org: [
     { path: "/org/dashboard", name: "داشبورد" },
@@ -70,7 +76,7 @@ const MENUS = {
     { path: "/org/indicators", name: "شاخص‌ها" },
     { path: "/org/value", name: "دفتر ارزش" },
   ],
-  provider: [{ path: "/provider", name: "ارزیابی‌ها" }],
+  provider: [{ path: "/center/settings", name: "تنظیمات مرکز انرژی" }],
 };
 
 
@@ -136,9 +142,10 @@ function Shell() {
         <Route path="/org/registers" element={<RegistersPage />} />
         <Route path="/org/baselines" element={<BaselineVersionsPage />} />
         <Route path="/org/baseline" element={<BaselinePage />} />
-        <Route path="/org/settings" element={<SettingsPage />} />
         <Route path="/org/import" element={<ImportPage />} />
         <Route path="/center" element={<Result title="مرکز انرژی" subTitle="محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها" />} />
+        <Route path="/center/settings" element={<PortalSettingsPage portal="center" />} />
+        <Route path="/org/settings" element={<PortalSettingsPage portal="club" />} />
         <Route path="/provider" element={<Navigate to="/center" replace />} />
         <Route path="/club" element={<Navigate to="/org/dashboard" replace />} />
         <Route path="*" element={<Navigate to="/org/dashboard" replace />} />
