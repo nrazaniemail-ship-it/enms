@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import { Alert, Button, Card, ColorPicker, Form, Input, Radio, Select, Space, Switch, Tabs, Typography, Upload, message } from "antd";
+import { useState } from "react";
+import { Alert, Button, Card, ColorPicker, Form, Input, Radio, Space, Tabs, Typography, Upload, message } from "antd";
 import { PageContainer, ProCard } from "@ant-design/pro-components";
-import { SettingOutlined, UploadOutlined } from "@ant-design/icons";
+import { UploadOutlined } from "@ant-design/icons";
 import { SettingsPage } from "./SettingsPage";
 
 type Portal = "center" | "club";
