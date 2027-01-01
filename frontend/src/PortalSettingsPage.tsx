@@ -197,11 +197,19 @@ export function PortalSettingsPage({ portal }: { portal: Portal }) {
     { key: "sample", label: "نمونه‌کار", children: <SampleTab portal={portal} /> },
     { key: "about", label: "راهنما و درباره", children: <AboutTab portal={portal} /> },
   ];
-  return <div style={{ padding: 24 }}>
+  return <div className="page-stack" style={{ padding: 24 }}>
     {holder}
-    <Typography.Title level={3}>تنظیمات {portal === "center" ? "مرکز انرژی" : "باشگاه انرژی"}</Typography.Title>
-    <Typography.Paragraph type="secondary">{portal === "center" ? "پیکربندی محیط ارزیابی، کنترل دسترسی و هویت گزارش‌های مرکز انرژی" : "پیکربندی محیط پیاده‌سازی استانداردها و مدیریت انرژی سازمان"}</Typography.Paragraph>
-    <Card>
+    <PageHeading
+      title={portal === "center" ? "تنظیمات مرکز انرژی" : "تنظیمات باشگاه انرژی"}
+      subtitle={portal === "center"
+        ? "مدیریت هویت مرکز، نقش‌ها و دسترسی‌های ارزیابی"
+        : "پیکربندی محیط پیاده‌سازی استانداردهای انرژی و مدیریت سازمان"}
+      extra={<Space wrap>
+        <Button icon={<DownloadOutlined />} onClick={() => { downloadSettings(portal, value); api.success("فایل تنظیمات این محیط آماده شد."); }}>پشتیبان تنظیمات</Button>
+        <Upload accept=".json,application/json" showUploadList={false} beforeUpload={importSettings}><Button icon={<UploadOutlined />}>بازیابی تنظیمات</Button></Upload>
+      </Space>}
+    />
+    <Card className="content-card">
       <Tabs destroyInactiveTabPane items={items} />
     </Card>
   </div>;
