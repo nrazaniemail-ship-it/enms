@@ -68,7 +68,11 @@ class AuthSession(Base):
 
 class SecurityEvent(Base):
     __tablename__ = "security_event"
+    # INSERT RETURNING would also require SELECT visibility under PostgreSQL RLS.
+    # Pre-authentication rows are intentionally not globally selectable; fetch
+    # generated IDs with a follow-up query only when a tenant policy permits it.
     __table_args__ = (
+        {"implicit_returning": False},
         Index("ix_security_event_kind_at", "kind", "at"),
         Index("ix_security_event_portal_tenant_at", "portal", "tenant_id", "at"),
         Index("ix_security_event_user_at", "user_id", "at"),
