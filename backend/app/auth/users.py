@@ -83,6 +83,8 @@ def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin
     _check_role(body.role, ctx.session.portal)
     activation_token = secrets.token_urlsafe(32)
     email = str(body.email).strip().lower()
+    if db.scalar(select(User.id).where((User.username == email) | (User.email == body.username.lower()))):
+        raise HTTPException(409, "username and contact email must not collide with another account")
     try:
         u = User(username=body.username.lower(), display_name=body.display_name.strip(), email=email,
                  password_hash=hasher.hash(secrets.token_urlsafe(48)), must_change_password=True,
