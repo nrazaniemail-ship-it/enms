@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("local-first daily energy lifecycle validates meters, shifts, readings and alerts", async ({ page }) => {
   await page.goto("org/projects");
   const result = await page.evaluate(async () => {
-    const local = await import("/src/localFirst.ts");
+    const local = await import("/enms/src/localFirst.ts");
     const request = async (path: string, method = "GET", body?: unknown) => {
       const response = await local.localFirstFetch(path, {
         method,
@@ -60,7 +60,7 @@ test("local-first daily energy lifecycle validates meters, shifts, readings and 
 test("local backup exports, restores and rejects cross-portal data", async ({ page }) => {
   await page.goto("org/projects");
   const result = await page.evaluate(async () => {
-    const local = await import("/src/localFirst.ts");
+    const local = await import("/enms/src/localFirst.ts");
     const response = await local.localFirstFetch("/v1/daily-energy/meters", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ boundary_id: 1, code: "BACKUP-01", name: "کنتور پشتیبان", carrier: "electricity", unit: "kWh" }),
