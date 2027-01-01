@@ -258,6 +258,9 @@ def issue_recovery(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
 def redeem_recovery(body: RecoveryRedeem, request: Request, response: Response,
                     db: Session = Depends(get_session)):
     user = db.scalar(select(User).where(User.recovery_token_hash == sha(body.token)).with_for_update())
+    if user and user.recovery_token_tenant_id is not None:
+        from app.db import bind_tenant
+        bind_tenant(db, user.recovery_token_tenant_id)
     if not user or not user.recovery_token_expires_at or user.recovery_token_expires_at <= utcnow():
         _event(db, request, "password_recovery_failed", user.id if user else None,
                portal=user.recovery_token_portal if user else None,
@@ -265,9 +268,6 @@ def redeem_recovery(body: RecoveryRedeem, request: Request, response: Response,
         db.commit()
         raise HTTPException(400, "invalid or expired recovery grant")
     recovery_portal, recovery_tenant = user.recovery_token_portal, user.recovery_token_tenant_id
-    if recovery_tenant is not None:
-        from app.db import bind_tenant
-        bind_tenant(db, recovery_tenant)
     user.password_hash = hasher.hash(body.new_password)
     user.must_change_password = False
     user.recovery_token_hash, user.recovery_token_expires_at = None, None
