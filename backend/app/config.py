@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     lock_minutes: int = 15
     ip_max_failures: int = 30
     cookie_secure: bool = True
+    cookie_samesite: str = "none"
+    cors_origins: str = ""  # comma-separated exact frontend origins; never use wildcard with credentials
     database_url: str = "sqlite:///./dev.db"
     storage_dir: str = "./storage"
     max_upload_mb: int = 20
