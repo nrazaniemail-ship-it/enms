@@ -17,12 +17,15 @@ async function createAndEditProfile(
   await expect(dialog.getByText("پروفایل جدید")).toBeVisible();
   await dialog.getByLabel("نام و نام خانوادگی").fill(originalName);
   await dialog.getByLabel("ایمیل (نام کاربری ورود)").fill(email);
-  // Select the role explicitly instead of depending on the modal's async
-  // afterOpenChange default-value initialization.
-  await dialog.getByRole("combobox").first().click();
-  await page.getByRole("option", {
-    name: portal === "center" ? "ارزیاب" : "تدوینگر اظهارنامه",
-  }).click();
+
+  // Ant Design Select exposes its options through a popup portal. Use the
+  // keyboard to choose the first valid role without coupling to popup markup.
+  const roleSelect = dialog.getByRole("combobox").first();
+  await roleSelect.click();
+  await roleSelect.press("ArrowDown");
+  await roleSelect.press("Enter");
+  await expect(dialog.locator(".ant-select-selection-item").first()).not.toBeEmpty();
+
   if (portal === "club") {
     await dialog.getByLabel("سازمان مربوطه").fill("سازمان آزمایشی E2E");
   }
