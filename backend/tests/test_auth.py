@@ -189,7 +189,7 @@ def test_new_portal_user_gets_single_use_activation_grant(auth):
     outbox = db.scalar(select(AuthOutbox).where(AuthOutbox.recipient == "new-assessor@example.test"))
     assert outbox is not None and "token" not in outbox.payload_encrypted
     link = decrypt_outbox_payload(outbox)["text"].splitlines()[2]
-    activation = parse_qs(urlparse(link).query)["token"][0]
+    activation = parse_qs(urlparse(link).fragment)["token"][0]
     assert auth.post("/v1/auth/recovery/redeem", json={"token": activation, "new_password": "new-assessor-strong-password"}).status_code == 204
 
     auth.cookies.clear()
