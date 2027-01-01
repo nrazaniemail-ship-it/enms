@@ -1,6 +1,6 @@
 import { ModalForm, PageContainer, ProCard, ProFormSelect, ProFormText } from "@ant-design/pro-components";
 import { useGetIdentity } from "@refinedev/core";
-import { Alert, Button, Input, Progress, Select, Space, Spin, Tag, message } from "antd";
+import { Alert, Button, Descriptions, Input, Progress, Select, Space, Spin, Tag, message } from "antd";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "./api";
@@ -10,7 +10,7 @@ type Ev = { id: number; kind: string; title: string; reference: string; added_by
 const KIND: Record<string, string> = { document: "سند", record: "سابقه", link: "لینک", system: "سامانه" };
 type Step = { code: string; phase: string; phase_title: string; clause: string | null; title: string; summary: string;
   depends_on: string[]; route: string | null; ref_standard: string | null; ref_project_id: number | null; status: string; note: string | null; updated_by: string | null; worked_by: string | null; suggested_done: boolean; evidence: Ev[] };
-type Project = { id: number; name: string; edition: string; goal: string; template_version: number; created_by: string;
+type Project = { id: number; name: string; standard: string; edition: string; goal: string; target_date: string | null; template_version: number; created_by: string;
   progress: { done: number; total: number }; steps: Step[] };
 const STATUS = { todo: "انجام نشده", doing: "در حال انجام", done: "انجام شد", blocked: "متوقف", not_applicable: "قابل اجرا نیست" };
 const COLOR: Record<string, string> = { done: "green", doing: "blue", blocked: "red", not_applicable: "default", todo: "default" };
@@ -51,10 +51,22 @@ export function ProjectPage() {
 
   return (
     <PageContainer title={p.name} subTitle={<span dir="ltr">{p.edition}</span>}
-      extra={<Link to="/org/projects">بازگشت</Link>}>
+      tags={[<Tag key="standard" color="blue">{p.standard.toUpperCase().replaceAll("-", " ")}</Tag>,
+        <Tag key="goal">{p.goal === "certification" ? "پیاده‌سازی و آمادگی گواهی" : "پیاده‌سازی استاندارد"}</Tag>]}
+      extra={<Link to="/org/projects">بازگشت به پروژه‌ها</Link>}>
       <ProCard direction="column" gutter={[0, 16]} ghost>
+        <ProCard bordered>
+          <Descriptions size="small" column={{ xs: 1, sm: 2, md: 3 }}>
+            <Descriptions.Item label="استاندارد هدف"><span dir="ltr">{p.edition}</span></Descriptions.Item>
+            <Descriptions.Item label="هدف پرونده">{p.goal === "certification" ? "پیاده‌سازی و آمادگی گواهی" : "پیاده‌سازی"}</Descriptions.Item>
+            <Descriptions.Item label="تاریخ هدف">{p.target_date ?? "تعیین نشده"}</Descriptions.Item>
+            <Descriptions.Item label="نسخه مسیر اجرایی">{p.template_version.toLocaleString("fa-IR")}</Descriptions.Item>
+            <Descriptions.Item label="ایجادکننده">{p.created_by}</Descriptions.Item>
+            <Descriptions.Item label="شناسه پرونده"><span dir="ltr">#{p.id}</span></Descriptions.Item>
+          </Descriptions>
+        </ProCard>
         <Alert type="info" showIcon message={`${p.progress.done.toLocaleString("fa-IR")} از ${p.progress.total.toLocaleString("fa-IR")} گام انجام شده`}
-          description={<><Progress percent={Math.round((100 * p.progress.done) / p.progress.total)} />
+          description={<><Progress percent={p.progress.total ? Math.round((100 * p.progress.done) / p.progress.total) : 0} />
             مسیر اجرا نسخهٔ {p.template_version.toLocaleString("fa-IR")} است و هنگام ساخت پروژه ثبت شده؛ تغییرات بعدی قالب روی این پروژه اثر نمی‌گذارد.
             شمارهٔ بندها فقط اشاره‌ای به متن استاندارد است؛ آن را با نسخهٔ مجاز خود تطبیق دهید.</>} />
         <AuditPacks projectId={p.id} />

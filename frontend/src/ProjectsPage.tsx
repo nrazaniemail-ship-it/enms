@@ -3,27 +3,29 @@ import { ModalForm, PageContainer, ProFormDatePicker, ProFormSelect, ProFormText
 import { useCreate, useList } from "@refinedev/core";
 import { Button, Progress, Tag, message } from "antd";
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 export type Standard = { slug: string; code: string; edition: string; title_fa: string; status: string; kind: string;
   certifiable: boolean; verified: boolean; verified_on: string | null; source: string; role_fa: string; path_available: boolean };
-type Row = { id: number; name: string; edition: string; goal: string; target_date: string | null; progress: { done: number; total: number } };
+type Row = { id: number; name: string; standard: string; edition: string; goal: string; target_date: string | null; progress: { done: number; total: number } };
 
 export function ProjectsPage() {
-  const [slug, setSlug] = useState<string>();
+  const [searchParams] = useSearchParams();
+  const [slug, setSlug] = useState<string | undefined>(() => searchParams.get("standard") ?? undefined);
   const { result: standardsResult } = useList<Standard>({ resource: "standards", pagination: { mode: "off" } });
   const { result: projectsResult, query: projectsQuery } = useList<Row>({ resource: "projects", pagination: { mode: "off" } });
   const { mutation: createProject } = useCreate<Row>();
   const stds = standardsResult.data ?? [];
   const chosen = stds.find((s) => s.slug === slug);
+  const standardName = (value: string) => stds.find((s) => s.slug === value)?.code ?? value.toUpperCase().replaceAll("-", " ");
 
   return (
     <PageContainer title="پروژه‌ها" subTitle="هر پروژه به یک استاندارد خانوادهٔ ISO 50000 وصل است">
-      <ProTable<Row> rowKey="id" dataSource={projectsResult.data ?? []} loading={projectsQuery.isLoading} search={false} options={false} pagination={false} scroll={{ x: true }}
+      <ProTable<Row> rowKey="id" dataSource={projectsResult.data ?? []} loading={projectsQuery.isLoading} search={{ labelWidth: "auto" }} options={false} pagination={{ pageSize: 10, showSizeChanger: true }} scroll={{ x: true }}
         toolBarRender={() => [
           <ModalForm<{ name: string; standard: string; goal: string; target_date?: string }> key="new" title="پروژهٔ جدید"
             trigger={<Button type="primary" icon={<PlusOutlined />}>پروژهٔ جدید</Button>} modalProps={{ destroyOnClose: true }}
-            initialValues={{ goal: "implementation" }}
+            initialValues={{ goal: "implementation", standard: searchParams.get("standard") ?? undefined }}
             onFinish={async (v) => {
               try {
                 await createProject.mutateAsync({
@@ -55,9 +57,14 @@ export function ProjectsPage() {
         ]}
         columns={[
           { title: "پروژه", dataIndex: "name", render: (_, r) => <Link to={`/org/projects/${r.id}`}>{r.name}</Link> },
-          { title: "استاندارد", dataIndex: "edition", render: (_, r) => <span dir="ltr">{r.edition}</span> },
+          { title: "استاندارد هدف", dataIndex: "standard", valueType: "select",
+            valueEnum: Object.fromEntries(stds.map((s) => [s.slug, { text: s.code }])),
+            render: (_, r) => <span dir="ltr" title={r.edition}>{standardName(r.standard)}</span> },
           { title: "هدف", dataIndex: "goal", render: (_, r) => <Tag>{r.goal === "certification" ? "گواهینامه" : "پیاده‌سازی"}</Tag> },
-          { title: "پیشرفت", render: (_, r) => <Progress style={{ minWidth: 140 }} percent={Math.round((100 * r.progress.done) / r.progress.total)} size="small" /> },
+          { title: "پیشرفت فعالیت‌ها", render: (_, r) => <Progress style={{ minWidth: 140 }}
+            percent={r.progress.total ? Math.round((100 * r.progress.done) / r.progress.total) : 0}
+            format={() => `${r.progress.done.toLocaleString("fa-IR")} از ${r.progress.total.toLocaleString("fa-IR")}`} size="small" /> },
+          { title: "موعد هدف", dataIndex: "target_date", render: (_, r) => r.target_date ?? "—" },
         ]} />
     </PageContainer>
   );
