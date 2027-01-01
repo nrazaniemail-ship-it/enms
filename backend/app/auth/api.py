@@ -2,7 +2,7 @@ import secrets
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
@@ -28,7 +28,14 @@ class Login(BaseModel):
 
 class Change(BaseModel):
     current_password: str = Field(max_length=256)
-    new_password: str = Field(min_length=12, max_length=256)
+    new_password: str = Field(min_length=1, max_length=256)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        if len(value.encode("utf-8")) < 12:
+            raise ValueError("password must be at least 12 bytes")
+        return value
 
 
 class MfaStart(BaseModel):
@@ -41,7 +48,14 @@ class MfaProof(BaseModel):
 
 class RecoveryRedeem(BaseModel):
     token: str = Field(min_length=32, max_length=128)
-    new_password: str = Field(min_length=12, max_length=256)
+    new_password: str = Field(min_length=1, max_length=256)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        if len(value.encode("utf-8")) < 12:
+            raise ValueError("password must be at least 12 bytes")
+        return value
 
 
 def _event(db, request, kind, user_id=None, actor_id=None, portal=None, tenant_id=None):
