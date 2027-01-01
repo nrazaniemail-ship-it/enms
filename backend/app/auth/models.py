@@ -72,11 +72,11 @@ class SecurityEvent(Base):
     # Pre-authentication rows are intentionally not globally selectable; fetch
     # generated IDs with a follow-up query only when a tenant policy permits it.
     __table_args__ = (
-        {"implicit_returning": False},
         Index("ix_security_event_kind_at", "kind", "at"),
         Index("ix_security_event_portal_tenant_at", "portal", "tenant_id", "at"),
         Index("ix_security_event_user_at", "user_id", "at"),
         Index("ix_security_event_ip_kind_at", "ip", "kind", "at"),
+        {"implicit_returning": False},
     )
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     kind: Mapped[str] = mapped_column(String(32))
