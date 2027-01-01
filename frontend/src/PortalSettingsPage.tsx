@@ -90,6 +90,7 @@ function ReportHeaderTab({ value, update }: { value: Preferences; update: (v: Pr
           <Typography.Title level={5} style={{ margin: 0 }}>{value.company || "نام سازمان / مرکز"}</Typography.Title>
           <Typography.Text strong>{value.reportTitle}</Typography.Text>
           {value.reportSubtitle && <div><Typography.Text type="secondary">{value.reportSubtitle}</Typography.Text></div>}
+          <div><Typography.Text type="secondary">{value.footer}</Typography.Text></div>
         </div>
       </div>
     </Card>
