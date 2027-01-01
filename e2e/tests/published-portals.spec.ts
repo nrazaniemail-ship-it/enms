@@ -55,11 +55,17 @@ test("landing page loads and both portal entry buttons navigate", async ({ page 
   await center.click();
   await expect(page).toHaveURL(/\/center$/);
   await expect(page.getByText("محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "ارزیابی‌ها" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "کاربران مرکز" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "تنظیمات مرکز" })).toBeVisible();
 
   await page.goto("./");
   await club.click();
   await expect(page).toHaveURL(/\/org\/dashboard$/);
   await expect(page.getByText("باشگاه انرژی").first()).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "داشبورد" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "پرونده‌های پیاده‌سازی" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "کاتالوگ استانداردها" })).toBeVisible();
 });
 
 const directRoutes = [
