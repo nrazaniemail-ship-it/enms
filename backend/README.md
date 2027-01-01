@@ -51,3 +51,14 @@ The identity service is independent from browser-local energy workspaces. The Ce
 - Local-First energy data is not uploaded as part of login or identity operations.
 
 The bulk password reset endpoint is intentionally portal-scoped and privileged: \`POST /v1/users/password/reset-all\`. Use it only during controlled onboarding or credential rotation.
+
+
+## Advanced portal security (revision 0020)
+
+- TOTP MFA uses RFC 6238, with an encrypted seed, replay-protected time-step counter, and ten hashed one-use recovery codes. Configure `EMP_MFA_ENCRYPTION_KEY` using a Fernet key from a secret manager; without it MFA enrollment returns 503.
+- The login UI accepts a six-digit authenticator code or one-use recovery code. Enrollment is available through `POST /v1/auth/mfa/enroll/start` (password re-authentication) and `POST /v1/auth/mfa/enroll/confirm`; recovery codes are returned once and must be saved offline.
+- Sessions have an eight-hour absolute lifetime and a thirty-minute idle timeout. Activity is refreshed at most once per minute. Credential changes, recovery and MFA disable revoke all sessions.
+- Portal admins can issue a 20-minute, one-use recovery grant after verifying the user's identity through a trusted out-of-band process: `POST /v1/auth/recovery/admin-issue/{user_id}`. The raw token is returned once; deliver it to the verified user over a separate trusted channel. Redeem with `POST /v1/auth/recovery/redeem`. There is no self-service email delivery until a verified delivery provider is configured.
+- Portal admins can inspect the latest 100 scoped security events at `GET /v1/auth/security/events`. Event records do not contain passwords, TOTP seeds, recovery codes or raw session tokens.
+- PostgreSQL login attempts are serialized per source IP with transaction-scoped advisory locks; account rows are locked during credential checks. Composite indexes support security-event and session-expiry queries.
+- Local-First energy data remains in the browser; none of these identity controls upload or centralize energy workspace data.
