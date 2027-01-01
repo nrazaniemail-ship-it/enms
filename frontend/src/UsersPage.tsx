@@ -77,7 +77,7 @@ function makeCode(portal: Portal, role: string, users: UserRecord[]) {
   return `${portal === "center" ? "C" : "B"}-${prefix}-${seq}`;
 }
 function roleLabel(portal: Portal, role: string) {
-  return (portal === "center" ? CENTER_ROLES : CLUB_ROLES)[role] ?? role;
+  return (portal === "center" ? CENTER_ROLES : ROLES)[role] ?? role;
 }
 function temporaryPassword() {
   const bytes = new Uint8Array(12);
