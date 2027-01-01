@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - verify/v0.23.0-full-build
+      - integration/v0.23.0-on-main
 jobs:
   backend-sqlite:
     runs-on: ubuntu-latest
