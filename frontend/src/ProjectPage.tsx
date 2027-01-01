@@ -15,7 +15,7 @@ type Project = { id: number; name: string; standard: string; edition: string; su
 const CHAIN_LABEL: Record<string, string> = {
  iron_ore_mining: "استخراج سنگ‌آهن", beneficiation: "خردایش و فرآوری سنگ‌آهن", concentrate: "تولید کنسانتره",
  pelletizing: "گندله‌سازی", sintering: "آگلومراسیون", coking: "کک‌سازی و کک‌متالورژی",
- blast_furnace: "آهن‌سازی کوره بلند", direct_reduction: "احیای مستقیم",
+ blast_furnace: "آهن‌سازی کوره بلند", direct_reduction: "احیای مستقیم", steelmaking: "فولادسازی (واحد ترکیبی/نامشخص)",
  eaf: "فولادسازی کوره قوس الکتریکی", bof: "فولادسازی کنورتور اکسیژنی", secondary_metallurgy: "متالورژی ثانویه و پالایش فولاد",
  continuous_casting: "ریخته‌گری مداوم", hot_strip_mill: "نورد گرم تختال و کلاف", plate_mill: "نورد ورق عریض و سنگین",
  bar_rod_mill: "نورد میلگرد و مفتول", section_mill: "نورد مقاطع", cold_rolling: "نورد سرد و اسیدشویی",
