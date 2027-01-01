@@ -53,6 +53,7 @@ def current(request: Request, db: Session = Depends(get_session)) -> Ctx:
     cfg = get_settings()
     if s and s.revoked_at and s.replaced_by_id and s.family_id:
         # A rotated token was presented again: revoke every descendant in its family.
+        bind_tenant(db, s.tenant_id)
         db.execute(update(AuthSession).where(AuthSession.family_id == s.family_id,
                     AuthSession.revoked_at.is_(None)).values(revoked_at=now))
         db.add(SecurityEvent(kind="session_replay", user_id=s.user_id, tenant_id=s.tenant_id,
