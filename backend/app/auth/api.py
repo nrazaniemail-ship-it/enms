@@ -388,6 +388,9 @@ def confirm_email_change(body: EmailChangeConfirm, request: Request, db: Session
     if db.scalar(select(User.id).where(User.email == user.pending_email, User.id != user.id)):
         raise HTTPException(409, "email is unavailable")
     membership = db.scalar(select(Membership).where(Membership.user_id == user.id).order_by(Membership.id))
+    if membership:
+        from app.db import bind_tenant
+        bind_tenant(db, membership.tenant_id)
     user.email = user.pending_email
     user.pending_email, user.email_change_token_hash, user.email_change_expires_at = None, None, None
     _event(db, request, "email_changed", user.id,
@@ -413,6 +416,8 @@ def request_recovery(body: RecoveryRequest, request: Request, db: Session = Depe
     if user and user.is_active and user.email:
         membership = db.scalar(select(Membership).where(Membership.user_id == user.id).order_by(Membership.id))
         if membership:
+            from app.db import bind_tenant
+            bind_tenant(db, membership.tenant_id)
             token = secrets.token_urlsafe(32)
             user.recovery_token_hash = sha(token)
             user.recovery_token_expires_at = utcnow() + timedelta(minutes=20)
