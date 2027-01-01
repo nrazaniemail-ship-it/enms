@@ -62,6 +62,18 @@ def test_lockout_hides_cause(auth):
     assert login(auth).json() == {"detail": "invalid credentials"}
 
 
+def test_email_is_not_a_login_identifier(auth):
+    db = next(app.dependency_overrides[get_session]())
+    user = User(username="email-only-contact", email="contact@example.test", password_hash=core.hasher.hash(PW))
+    db.add(user)
+    db.flush()
+    db.add(Membership(user_id=user.id, tenant_id=92, role="energy_manager", portal="club"))
+    db.commit()
+    assert auth.post("/v1/auth/login", json={"email": "contact@example.test", "password": PW, "portal": "club"}).status_code == 422
+    auth.cookies.clear()
+    assert auth.post("/v1/auth/login", json={"username": "email-only-contact", "password": PW, "portal": "club"}).status_code == 200
+
+
 def test_login_is_scoped_to_selected_portal(auth):
     db = next(app.dependency_overrides[get_session]())
     user = User(username="center-user", password_hash=core.hasher.hash(PW))
