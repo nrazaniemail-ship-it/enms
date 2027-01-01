@@ -226,7 +226,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         <Form.Item name="active" label="حساب فعال" valuePropName="checked"><Switch /></Form.Item>
       </>}
     </Form>
-    <Alert type="info" showIcon message="در این مرحله، پروفایل‌ها در فضای همین مرورگر نگهداری می‌شوند؛ ایجاد حساب ورود و اعمال دسترسی سمت سرور پس از فعال‌سازی احراز هویت متصل خواهد شد." />
+    <Alert type="info" showIcon message="مشخصات تکمیلی پروفایل در حافظه محلی همین مرورگر نگهداری می‌شود؛ حساب ورود، رمز و نقش اصلی در سرویس هویت Backend ثبت و کنترل می‌شوند." />
   </Modal>;
 }
 
@@ -408,7 +408,7 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
               { title: "ثبت و ویرایش", dataIndex: "write", render: (v: boolean) => <Tag color={v ? "success" : "default"}>{v ? "مجاز" : "غیرمجاز"}</Tag> },
               { title: "تأیید", dataIndex: "approve", render: (v: boolean) => <Tag color={v ? "success" : "default"}>{v ? "مجاز" : "غیرمجاز"}</Tag> },
             ]} />}
-          {center && <Alert style={{ marginTop: 16 }} type="info" showIcon message="دسترسی‌ها در این نسخه نمایشی ثبت محلی دارند و هنوز جایگزین کنترل دسترسی سمت سرور نیستند." />}
+          {center && <Alert style={{ marginTop: 16 }} type="info" showIcon message="نقش اصلی در Backend اعمال می‌شود؛ نقش‌های تکمیلی پروفایل فعلاً برای گردش‌کارهای تخصصی مرکز به‌صورت محلی نگهداری می‌شوند." />}
         </> },
         { key: "tasks", label: "وظایف (0)", children:
           <Empty description="این کاربر در حال حاضر در هیچ پروژه‌ای مشغول نیست." /> },
