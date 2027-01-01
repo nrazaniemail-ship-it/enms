@@ -1,11 +1,11 @@
 """PostgreSQL Row-Level Security for tenant-owned tables (defence in depth behind the application's own checks).
 
-Identity tables are deliberately NOT covered: they are read BEFORE the organisation is known (login looks a user up,
-`current()` looks a session up by its token hash), so a tenant policy would make login impossible. They stay protected
-by application-level checks only. Business data is covered."""
+Authentication identity tables are read before the organisation is known and stay protected by application checks.
+Security events are the exception: migration 0021 installs dedicated policies for tenant-less pre-auth events,
+per-IP throttling and tenant-attributed audit records."""
 from sqlalchemy import MetaData
 
-IDENTITY_TABLES = {"auth_session", "membership", "security_event"}  # dedicated pre-auth-safe RLS is installed by migration 0021     # (app_user and security_event have no tenant_id at all)
+IDENTITY_TABLES = {"auth_session", "membership", "security_event"}  # security_event uses dedicated migration-0021 policies
 SETTING = "app.tenant_id"
 _EXPR = f"tenant_id = nullif(current_setting('{SETTING}', true), '')::bigint"   # NULL (= no row) when nothing is bound
 
