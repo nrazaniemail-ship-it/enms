@@ -17,10 +17,17 @@ async function createAndEditProfile(
   await expect(dialog.getByText("پروفایل جدید")).toBeVisible();
   await dialog.getByLabel("نام و نام خانوادگی").fill(originalName);
   await dialog.getByLabel("ایمیل (نام کاربری ورود)").fill(email);
+  // Select the role explicitly instead of depending on the modal's async
+  // afterOpenChange default-value initialization.
+  await dialog.getByRole("combobox").first().click();
+  await page.getByRole("option", {
+    name: portal === "center" ? "ارزیاب" : "تدوینگر اظهارنامه",
+  }).click();
   if (portal === "club") {
     await dialog.getByLabel("سازمان مربوطه").fill("سازمان آزمایشی E2E");
   }
   await dialog.getByRole("button", { name: "ذخیره" }).click();
+  await expect(dialog).toBeHidden();
 
   const profileLink = page.getByRole("button", { name: `پروفایل ${originalName}` });
   await expect(profileLink).toBeVisible();
@@ -32,6 +39,7 @@ async function createAndEditProfile(
   await expect(editDialog.getByText("ویرایش پروفایل")).toBeVisible();
   await editDialog.getByLabel("نام و نام خانوادگی").fill(editedName);
   await editDialog.getByRole("button", { name: "ذخیره" }).click();
+  await expect(editDialog).toBeHidden();
 
   await expect(page.getByRole("heading", { name: editedName })).toBeVisible();
   await expect(page.getByText(email)).toBeVisible();
