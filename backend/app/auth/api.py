@@ -15,7 +15,7 @@ from app.auth.advanced_security import (consume_recovery_code, decrypt_secret, e
 from app.auth.core import COOKIE, CSRF_COOKIE, Ctx, current, hasher, portal_admin, sha, verify
 from app.auth.models import AuthLoginBucket, AuthSession, Membership, SecurityEvent, User, utcnow
 from app.config import get_settings
-from app.auth.outbox import enqueue_auth_email
+from app.auth.outbox import email_outbox_ready, enqueue_auth_email
 from app.db import get_session
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
@@ -402,7 +402,7 @@ def request_recovery(body: RecoveryRequest, request: Request, db: Session = Depe
     # Identical response for unknown identifiers, successful requests and delivery misconfiguration.
     cfg = get_settings()
     generic = {"message": "If the account is eligible, recovery instructions will be sent to its registered email."}
-    if not cfg.outbox_encryption_key or not cfg.public_app_url.startswith("https://"):
+    if not email_outbox_ready() or not cfg.public_app_url.startswith("https://"):
         return generic
     identifier = body.identifier.strip().lower()
     user = db.scalar(select(User).where((User.username == identifier) | (User.email == identifier)).with_for_update())
