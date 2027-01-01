@@ -20,7 +20,7 @@ def upgrade():
     # Pre-authentication IP throttling may read only failed-login rows for the
     # source IP explicitly bound by the login handler, never the global event log.
     op.execute("CREATE POLICY security_event_ip_throttle ON security_event FOR SELECT USING (kind = 'login_failed' AND ip = nullif(current_setting('app.client_ip', true), ''))")
-    op.execute("CREATE POLICY security_event_insert ON security_event FOR INSERT WITH CHECK (true)")
+    op.execute(f"CREATE POLICY security_event_insert ON security_event FOR INSERT WITH CHECK (tenant_id IS NULL OR {EXPR})")
     op.execute(f"CREATE POLICY security_event_update ON security_event FOR UPDATE USING ({EXPR}) WITH CHECK ({EXPR})")
 
 
