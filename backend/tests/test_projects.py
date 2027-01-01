@@ -21,7 +21,10 @@ def test_catalog_is_consistent():
         goal_only = {x["code"] for x in steps if x["only_goal"]}
         assert all(not (set(x["depends_on"]) & goal_only) for x in steps if not x["only_goal"])
         assert all(x["ref_standard"] in (None, *paths.PATHS) for x in steps)
-    assert {c["slug"] for c in catalog.CATALOG if c["path_available"]} == set(paths.PATHS)
+    assert {c["slug"] for c in catalog.CATALOG if c["path_available"]} == set(paths.PATHS) | paths.STARTER_SLUGS
+    assert all(paths.path_for(c["slug"]) for c in catalog.CATALOG if c["path_available"])
+    assert all(c["path_level"] == ("detailed" if c["slug"] in paths.PATHS else "starter")
+               for c in catalog.CATALOG if c["path_available"])
 
 
 def test_iso50001_certification_goal_adds_steps(client):  # noqa: F811
@@ -41,7 +44,11 @@ def test_iso50001_certification_goal_adds_steps(client):  # noqa: F811
 
 def test_project_rules(client):  # noqa: F811
     assert client.post("/v1/projects", headers=H, json={**NEW, "goal": "certification"}).status_code == 422
-    assert client.post("/v1/projects", headers=H, json={**NEW, "standard": "iso-50005"}).status_code == 422  # no path yet
+    starter = client.post("/v1/projects", headers=H, json={**NEW, "standard": "iso-50005"})
+    assert starter.status_code == 201
+    starter_detail = client.get(f"/v1/projects/{starter.json()['id']}", headers=H).json()
+    assert starter_detail["template_kind"] == "starter" and starter_detail["progress"]["total"] == 4
+    assert client.post("/v1/projects", headers=H, json={**NEW, "standard": "iso-50003"}).status_code == 422  # certification-body standard is not an org implementation package
     assert client.post("/v1/projects", headers=H, json={**NEW, "standard": "nope"}).status_code == 404
     r = client.post("/v1/projects", headers=H, json=NEW)
     assert r.status_code == 201
@@ -87,5 +94,6 @@ def test_standards_catalog_and_paths_are_public(client):  # noqa: F811
     assert "iso-50001" in entries and "iso-50006" in entries
     assert client.get("/v1/standards/iso-50006").json()["path"]["steps"]
     assert client.get("/v1/standards/iso-50001").json()["path"]["steps"]
+    assert client.get("/v1/standards/iso-50004").json()["path"]["kind"] == "starter"
     assert client.get("/v1/standards/not-a-standard").status_code == 404
 
