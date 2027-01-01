@@ -41,7 +41,7 @@ type Var = { id: number; code: string; name: string; kind: keyof typeof KIND; un
 type Ev = { id: number; kind: keyof typeof EKIND; start_date: string; end_date: string; handling: string; adjustment: number | null; status: string; note: string; created_by: string | null; approved_by: string | null; reject_reason: string | null };
 
 function Needs() {
-  const t = useRef<ActionType>();
+  const t = useRef<ActionType | undefined>(undefined);
   return (
     <ProTable<Need> actionRef={t} rowKey="id" search={false} options={false} pagination={false} scroll={{ x: true }} request={() => fetchRows("/v1/enpi/user-needs")}
       headerTitle="چه کسی، با چه تناوبی، برای کدام تصمیم از شاخص استفاده می‌کند (بند ۵٫۲)"
@@ -59,7 +59,7 @@ function Needs() {
 }
 
 function Variables() {
-  const t = useRef<ActionType>();
+  const t = useRef<ActionType | undefined>(undefined);
   return (
     <ProTable<Var> actionRef={t} rowKey="id" search={false} options={false} pagination={false} scroll={{ x: true }} request={() => fetchRows("/v1/enpi/variables")}
       headerTitle="متغیرهای مؤثر و عوامل ایستا (بند ۵٫۵): همه فرضیه‌اند تا از نظر آماری آزموده شوند"
@@ -86,7 +86,7 @@ function Variables() {
 }
 
 function Events() {
-  const t = useRef<ActionType>();
+  const t = useRef<ActionType | undefined>(undefined);
   const { data: me } = useGetIdentity<{ role: string; username: string }>();
   const canApprove = me?.role === "admin" || me?.role === "energy_manager";
   const [bounds, setBounds] = useState<{ id: number; name: string }[]>([]);
@@ -126,7 +126,7 @@ function Events() {
 }
 
 function Flows() {
-  const t = useRef<ActionType>();
+  const t = useRef<ActionType | undefined>(undefined);
   const [bounds, setBounds] = useState<{ id: number; name: string; carriers: string[] }[]>([]);
   const [data, setData] = useState<{ flows: Flow[]; balances: Balance[]; note: string }>({ flows: [], balances: [], note: "" });
   const [bid, setBid] = useState<number>();

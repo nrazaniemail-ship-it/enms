@@ -18,7 +18,7 @@ const ST: Record<string, [string, string]> = { identified: ["شناسایی‌ش
 const JSON_H = { "Content-Type": "application/json" };
 
 export function ValuePage() {
-  const table = useRef<ActionType>();
+  const table = useRef<ActionType | undefined>(undefined);
   const { data: me } = useGetIdentity<{ role: string }>();
   const canApprove = me?.role === "admin" || me?.role === "energy_manager";
   const [sum, setSum] = useState<Summary>();
