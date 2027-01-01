@@ -5,7 +5,7 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-r
 import { PORTAL_REGISTRY, getPortalMenu, type PortalDefinition } from "./PortalRegistry";
 import { useCenterPortal, useClubPortal } from "./PortalContexts";
 
-type PortalPreferences = { startCollapsed?: boolean; theme?: "light" | "dark" | "system"; fontSize?: number; density?: "compact" | "comfortable" };
+type PortalPreferences = { startCollapsed?: boolean; theme?: "light" | "dark" | "system"; fontSize?: number; density?: "compact" | "comfortable"; palette?: string; fontFamily?: string; menuLayout?: "side" | "top" };
 function readPreferences(key: string): PortalPreferences {
   try { return JSON.parse(localStorage.getItem(key) ?? "{}") as PortalPreferences; }
   catch { return {}; }
@@ -35,14 +35,14 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
 
   return <ConfigProvider theme={{
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
-    token: { fontSize: preferences.fontSize ?? 14, lineHeight: preferences.density === "compact" ? 1.35 : 1.5715 },
+    token: { fontSize: preferences.fontSize ?? 14, colorPrimary: preferences.palette ?? "#1677ff", fontFamily: preferences.fontFamily ?? "Tahoma, sans-serif", lineHeight: preferences.density === "compact" ? 1.35 : 1.5715 },
   }}>
     <ProLayout
       collapsed={collapsed}
       onCollapse={setCollapsed}
       title={portal.title}
       logo={<img src={`${import.meta.env.BASE_URL}nemo-logo.png`} alt="نمو" style={{ width: 42, height: 42, objectFit: "contain" }} />}
-      layout="mix"
+      layout={preferences.menuLayout === "top" ? "top" : "mix"}
       location={{ pathname }}
       route={{ path: "/", routes: menu }}
       menuItemRender={(item, dom) => <Link to={String(item.path ?? "/")}>{dom}</Link>}
