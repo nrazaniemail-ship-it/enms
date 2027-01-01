@@ -27,3 +27,16 @@ def apply(engine, tables: list[str]) -> None:
         for t in tables:
             for sql in statements(t):
                 c.exec_driver_sql(sql)
+
+def apply_security_event(engine) -> None:
+    """Install the dedicated pre-auth-safe policy set used by migration 0021."""
+    if engine.dialect.name != "postgresql":
+        return
+    expr = "tenant_id = nullif(current_setting('app.tenant_id', true), '')::bigint"
+    with engine.begin() as c:
+        c.exec_driver_sql("ALTER TABLE security_event ENABLE ROW LEVEL SECURITY")
+        c.exec_driver_sql("ALTER TABLE security_event FORCE ROW LEVEL SECURITY")
+        c.exec_driver_sql(f"CREATE POLICY security_event_read ON security_event FOR SELECT USING ({expr})")
+        c.exec_driver_sql("CREATE POLICY security_event_ip_throttle ON security_event FOR SELECT USING (kind = 'login_failed' AND ip = nullif(current_setting('app.client_ip', true), ''))")
+        c.exec_driver_sql(f"CREATE POLICY security_event_insert ON security_event FOR INSERT WITH CHECK (tenant_id IS NULL OR {expr})")
+        c.exec_driver_sql(f"CREATE POLICY security_event_update ON security_event FOR UPDATE USING ({expr}) WITH CHECK ({expr})")
