@@ -14,9 +14,14 @@ def utcnow() -> datetime:
 
 class User(Base):
     __tablename__ = "app_user"
-    __table_args__ = (Index("ix_app_user_recovery_token", "recovery_token_hash"),)
+    __table_args__ = (
+        Index("ix_app_user_recovery_token", "recovery_token_hash"),
+        Index("uq_app_user_email", "email", unique=True),
+    )
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
+    # username remains a compatibility/display alias for existing installations.
     username: Mapped[str] = mapped_column(String(64), unique=True)
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     failed_count: Mapped[int] = mapped_column(Integer, default=0)
