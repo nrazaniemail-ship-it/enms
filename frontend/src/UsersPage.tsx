@@ -292,18 +292,22 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
     <Button style={{ marginTop: 16 }} icon={<ArrowRightOutlined />} onClick={back}>بازگشت به کاربران</Button>
   </div>;
   const roleOptions = Object.entries(center ? CENTER_ROLES : ROLES);
-  const assignRole = (code: string, active: boolean) => update((u) => {
+  const assignRole = async (code: string, active: boolean) => {
     const roles = center
-      ? (active ? u.roles.filter((r) => r !== code) : Array.from(new Set([...u.roles, code])))
+      ? (active ? person.roles.filter((r) => r !== code) : Array.from(new Set([...person.roles, code])))
       : [code];
     const primary = center
-      ? ["center_head", "lead_assessor", "assessor", "excellence_officer", "center_staff"].find((r) => roles.includes(r)) ?? u.role
+      ? ["center_head", "lead_assessor", "assessor", "excellence_officer", "center_staff"].find((r) => roles.includes(r)) ?? person.role
       : code;
-    return {
-      ...u, roles, role: primary,
-      code: preserveOrReissueCode(u, portal, primary, roles, u.directoryType, readUsers(portal)),
-    };
-  });
+    if (person.authUserId) {
+      const response = await api("/v1/users/" + person.authUserId, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role: primary }),
+      });
+      if (!response.ok) { apiMessage.error("اعمال نقش در سرویس احراز هویت ناموفق بود."); return; }
+    }
+    update((u) => ({ ...u, roles, role: primary,
+      code: preserveOrReissueCode(u, portal, primary, roles, u.directoryType, readUsers(portal)) }));
+  };
   const issue = async () => {
     try {
       let authUserId = person.authUserId;
@@ -378,7 +382,7 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
             {roleOptions.map(([code, label]) => {
               const active = person.roles.includes(code);
               return <Popconfirm key={code} title={active ? "این نقش لغو شود؟" : "این نقش افزوده شود؟"}
-                okText="تأیید" cancelText="انصراف" disabled={active && code === person.role} onConfirm={() => assignRole(code, active)}>
+                okText="تأیید" cancelText="انصراف" disabled={active && code === person.role} onConfirm={() => void assignRole(code, active)}>
                 <Tag color={active ? "blue" : "default"} style={{ cursor: "pointer", padding: "5px 10px" }}>{active ? "✓ " : "+ "}{label}</Tag>
               </Popconfirm>;
             })}
