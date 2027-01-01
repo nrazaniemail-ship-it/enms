@@ -14,6 +14,7 @@ class OrgProject(Base):
     tenant_id: Mapped[int] = mapped_column(BigInteger, index=True)
     name: Mapped[str] = mapped_column(String(160))
     standard: Mapped[str] = mapped_column(String(32))          # catalogue slug
+    supply_chain_position: Mapped[str | None] = mapped_column(String(48))
     edition: Mapped[str] = mapped_column(String(96))           # edition label at creation time
     template_version: Mapped[int] = mapped_column(Integer)     # path template the steps were copied from
     goal: Mapped[str] = mapped_column(String(16))              # implementation | certification
