@@ -1,8 +1,9 @@
 import type { AuthProvider } from "@refinedev/core";
-import { api } from "./api";
+import { API_CONFIGURED, api } from "./api";
 
 export const authProvider: AuthProvider = {
   login: async (values) => {
+    if (!API_CONFIGURED) return { success: false, error: { name: "Backend تنظیم نشده", message: "برای فعال شدن ورود، نشانی سرویس Backend باید در تنظیمات انتشار ثبت شود." } };
     const res = await api("/v1/auth/login", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values),
     });
@@ -12,11 +13,13 @@ export const authProvider: AuthProvider = {
     return { success: false, error: { name: "ورود انجام نشد", message } };
   },
   logout: async () => {
+    if (!API_CONFIGURED) return { success: true, redirectTo: "/login" };
     const res = await api("/v1/auth/logout", { method: "POST" });
     if (!res.ok && res.status !== 401) return { success: false };
     return { success: true, redirectTo: "/login" };
   },
   check: async () => {
+    if (!API_CONFIGURED) return { authenticated: false, redirectTo: "/login" };
     const res = await api("/v1/auth/me");
     return res.ok ? { authenticated: true } : { authenticated: false, redirectTo: "/login" };
   },
