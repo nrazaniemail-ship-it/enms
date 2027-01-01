@@ -46,6 +46,7 @@ export function UsersPage({ portal = "club" }: { portal?: "club" | "center" }) {
         request={async () => {
           const res = await api("/v1/users");
           if (res.status === 401) window.location.assign("/login");
+          if (res.status === 403) message.error("برای مشاهده و مدیریت کاربران، نقش مدیر سامانه لازم است.");
           return { data: res.ok ? await res.json() : [], success: res.ok };
         }}
         toolBarRender={() => [
