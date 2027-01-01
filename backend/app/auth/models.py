@@ -17,6 +17,7 @@ class User(Base):
     __table_args__ = (
         Index("ix_app_user_recovery_token", "recovery_token_hash"),
         Index("uq_app_user_email", "email", unique=True),
+        Index("uq_app_user_pending_email", "pending_email", unique=True),
     )
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     # username remains a compatibility/display alias for existing installations.
