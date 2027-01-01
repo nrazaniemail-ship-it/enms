@@ -77,7 +77,7 @@ const directRoutes = [
 for (const route of directRoutes) {
   test(`direct navigation: ${route.path}`, async ({ page }) => {
     observe(page);
-    await page.goto(route.path.replace(/^\\//, ""));
+    await page.goto(route.path.slice(1));
     await expect(page).toHaveURL(route.expected);
     await expect(page.getByText(route.text).first()).toBeVisible();
   });
