@@ -348,7 +348,7 @@ def issue_recovery(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
     user.recovery_token_expires_at = utcnow() + timedelta(minutes=20)
     if not user.email:
         raise HTTPException(409, "user has no registered delivery email")
-    enqueue_auth_email(db, user.email, raw, "recovery", ctx.session.tenant_id)
+    enqueue_auth_email(db, user.email, raw, "recovery")
     _revoke(db, user.id)
     _event(db, request, "admin_recovery_grant_issued", user.id, ctx.user.id, ctx.session.portal, ctx.session.tenant_id)
     db.commit()
@@ -370,7 +370,7 @@ def request_email_change(body: EmailChangeRequest, request: Request,
     user.pending_email = body.new_email
     user.email_change_token_hash = sha(token)
     user.email_change_expires_at = utcnow() + timedelta(minutes=20)
-    enqueue_auth_email(db, body.new_email, token, "email_change", ctx.session.tenant_id)
+    enqueue_auth_email(db, body.new_email, token, "email_change")
     _event(db, request, "email_change_requested", user.id,
            portal=ctx.session.portal, tenant_id=ctx.session.tenant_id)
     db.commit()
@@ -427,7 +427,7 @@ def request_recovery(body: RecoveryRequest, request: Request, db: Session = Depe
             user.recovery_token_hash = sha(token)
             user.recovery_token_expires_at = utcnow() + timedelta(minutes=20)
             user.recovery_token_portal, user.recovery_token_tenant_id = membership.portal, membership.tenant_id
-            enqueue_auth_email(db, user.email, token, "recovery", membership.tenant_id)
+            enqueue_auth_email(db, user.email, token, "recovery")
             _event(db, request, "password_recovery_requested", user.id,
                    portal=membership.portal, tenant_id=membership.tenant_id)
     db.commit()
