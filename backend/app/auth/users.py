@@ -95,7 +95,7 @@ def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin
         db.flush()
         m = Membership(user_id=u.id, tenant_id=ctx.session.tenant_id, role=body.role, portal=ctx.session.portal)
         db.add(m)
-        enqueue_auth_email(db, email, activation_token, "activation", ctx.session.tenant_id)
+        enqueue_auth_email(db, email, activation_token, "activation")
         _log(db, request, ctx, "user_created", u.id)
         db.commit()
     except IntegrityError:
@@ -141,7 +141,7 @@ def reset_password(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
     user.failed_count, user.locked_until = 0, None
     db.execute(update(AuthSession).where(AuthSession.user_id == user.id, AuthSession.revoked_at.is_(None))
                .values(revoked_at=utcnow()))
-    enqueue_auth_email(db, user.email, token, "recovery", ctx.session.tenant_id)
+    enqueue_auth_email(db, user.email, token, "recovery")
     _log(db, request, ctx, "password_recovery_grant_issued", user.id)
     db.commit()
     return {"id": user.id, "username": user.username, "portal": membership.portal,
