@@ -18,6 +18,7 @@ router = APIRouter(prefix="/v1/users", tags=["users"])
 
 
 class NewUser(BaseModel):
+    display_name: str = Field(min_length=1, max_length=120)
     username: str = Field(pattern=r"^[A-Za-z0-9._@+-]{3,64}$")
     email: str = Field(min_length=5, max_length=254)
     role: str
@@ -32,6 +33,7 @@ class NewUser(BaseModel):
 
 
 class Patch(BaseModel):
+    display_name: str | None = Field(default=None, max_length=120)
     role: str | None = None
     is_active: bool | None = None
 
@@ -49,7 +51,7 @@ def _log(db, request, ctx, kind, target):
 
 
 def _out(u: User, m: Membership):
-    return {"id": u.id, "username": u.username, "email": u.email, "role": m.role, "portal": m.portal,
+    return {"id": u.id, "username": u.username, "display_name": u.display_name, "email": u.email, "role": m.role, "portal": m.portal,
             "is_active": u.is_active, "must_change_password": u.must_change_password}
 
 
@@ -74,7 +76,7 @@ def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin
     activation_token = secrets.token_urlsafe(32)
     email = str(body.email).strip().lower()
     try:
-        u = User(username=body.username.lower(), email=email,
+        u = User(username=body.username.lower(), display_name=body.display_name.strip(), email=email,
                  password_hash=hasher.hash(secrets.token_urlsafe(48)), must_change_password=True,
                  recovery_token_hash=sha(activation_token),
                  recovery_token_expires_at=utcnow() + timedelta(minutes=20),
@@ -99,6 +101,8 @@ def update_user(user_id: int, body: Patch, request: Request, ctx: Ctx = Depends(
     u, m = _member(db, ctx, user_id)
     if u.id == ctx.user.id and (body.is_active is False or (body.role and body.role != "admin")):
         raise HTTPException(409, "you cannot lock yourself out")
+    if body.display_name is not None:
+        u.display_name = body.display_name.strip()
     if body.role:
         m.role = body.role
     if body.is_active is not None:
