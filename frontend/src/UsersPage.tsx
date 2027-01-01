@@ -139,7 +139,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         const role = values.role;
         const accountResponse = await api("/v1/users", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: values.username.trim(), email: normalizedEmail, role }),
+          body: JSON.stringify({ username: values.username.trim(), display_name: values.name.trim(), email: normalizedEmail, role }),
         });
         if (!accountResponse.ok) {
           const detail = await accountResponse.json().catch(() => ({})) as { detail?: string };
@@ -161,7 +161,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         if (target.authUserId) {
           const accountUpdate = await api("/v1/users/" + target.authUserId, {
             method: "PATCH", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ role: values.role, is_active: values.active ?? true }),
+            body: JSON.stringify({ display_name: values.name.trim(), role: values.role, is_active: values.active ?? true }),
           });
           if (!accountUpdate.ok) throw new Error("به‌روزرسانی نقش یا وضعیت حساب ورود ناموفق بود.");
         }
@@ -325,7 +325,7 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
         if (!person.username) throw new Error("ابتدا برای این پروفایل یک نام کاربری مستقل از ایمیل ثبت کنید.");
         const response = await api("/v1/users", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: person.username, email: person.email, role: person.role }),
+          body: JSON.stringify({ username: person.username, display_name: person.name, email: person.email, role: person.role }),
         });
         if (!response.ok) throw new Error("ایجاد حساب ورود ناموفق بود؛ ممکن است این نام کاربری قبلاً ثبت شده باشد.");
         const account = await response.json() as { id: number };
