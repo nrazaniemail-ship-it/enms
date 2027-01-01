@@ -89,11 +89,16 @@ export function ClubStandardsPage() {
 
   useEffect(() => {
     let active = true;
-    (API_CONFIGURED ? api("/v1/standards").then(async r => {
+    if (!API_CONFIGURED) {
+      setStandards(FALLBACK_STANDARDS);
+      setLoading(false);
+      return () => { active = false; };
+    }
+    api("/v1/standards").then(async r => {
       if (!r.ok) throw new Error(String(r.status));
       return await r.json() as Standard[];
     }).then(data => { if (active) setStandards(data); })
-      .catch(() => { if (active) message.error("دریافت کاتالوگ استانداردها ناموفق بود"); })
+      .catch(() => { if (active) setStandards(FALLBACK_STANDARDS); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
@@ -101,12 +106,19 @@ export function ClubStandardsPage() {
   useEffect(() => {
     if (!slug) { setDetail(null); return; }
     let active = true;
+    const local = FALLBACK_STANDARDS.find(s => s.slug === slug);
+    const fallbackDetail = local ? { ...local, path: FALLBACK_PATHS[slug] ? { version: 1, steps: FALLBACK_PATHS[slug] } : null } : null;
     setDetailLoading(true);
-    (API_CONFIGURED ? api(`/v1/standards/${encodeURIComponent(slug)}`).then(async r => {
+    if (!API_CONFIGURED) {
+      setDetail(fallbackDetail);
+      setDetailLoading(false);
+      return () => { active = false; };
+    }
+    api(`/v1/standards/${encodeURIComponent(slug)}`).then(async r => {
       if (!r.ok) throw new Error(String(r.status));
       return await r.json() as Standard;
     }).then(data => { if (active) setDetail(data); })
-      .catch(() => { if (active) { const local = FALLBACK_STANDARDS.find(s => s.slug === slug); setDetail(local ? { ...local, path: FALLBACK_PATHS[slug] ? { version: 1, steps: FALLBACK_PATHS[slug] } : null } : null); } })
+      .catch(() => { if (active) setDetail(fallbackDetail); })
       .finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; };
   }, [slug]);
