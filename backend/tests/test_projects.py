@@ -75,3 +75,17 @@ def test_dependencies_and_signals(client):  # noqa: F811
     client.patch(url("S03"), headers=H, json={"status": "todo"})
     s = {x["code"]: x for x in client.get(f"/v1/projects/{pid}", headers=H).json()["steps"]}
     assert s["S03"]["suggested_done"] is True and s["S03"]["status"] == "todo"
+
+def test_standards_catalog_and_paths_are_public(client):  # noqa: F811
+    # Standards are public reference metadata; project operations remain protected.
+    from app.auth import core
+    from app.main import app
+    app.dependency_overrides.pop(core.reader, None)
+    catalogue = client.get("/v1/standards")
+    assert catalogue.status_code == 200
+    entries = {item["slug"]: item for item in catalogue.json()}
+    assert "iso-50001" in entries and "iso-50006" in entries
+    assert client.get("/v1/standards/iso-50006").json()["path"]["steps"]
+    assert client.get("/v1/standards/iso-50001").json()["path"]["steps"]
+    assert client.get("/v1/standards/not-a-standard").status_code == 404
+
