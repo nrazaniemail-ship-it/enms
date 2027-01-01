@@ -18,6 +18,21 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
   useEffect(() => { setCollapsed(Boolean(readPreferences(portal.settingsKey).startCollapsed)); }, [portal.settingsKey]);
   const dark = preferences.theme === "dark" || (preferences.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   const menu = getPortalMenu(portal);
+
+  // These Routes are rendered inside a wildcard portal route. Their paths must
+  // therefore be relative to the active portal entry, not absolute app paths.
+  // The club is reachable through both /org/* and the legacy /club/* prefix.
+  const shellBasePath = portal.id === "club" && pathname.startsWith("/club")
+    ? "/club"
+    : portal.basePath;
+  const childRoutes = portal.routes.flatMap((route) => {
+    if (route.path === shellBasePath) return [{ path: ".", element: route.element }];
+    if (route.path.startsWith(`${shellBasePath}/`)) {
+      return [{ path: route.path.slice(shellBasePath.length + 1), element: route.element }];
+    }
+    return [];
+  });
+
   return <ConfigProvider theme={{
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: { fontSize: preferences.fontSize ?? 14, lineHeight: preferences.density === "compact" ? 1.35 : 1.5715 },
@@ -38,7 +53,7 @@ function PortalShellLayout({ portal }: { portal: PortalDefinition }) {
       ]}
     >
       <Routes>
-        {portal.routes.map((route) => <Route key={route.path} path={route.path} element={route.element} />)}
+        {childRoutes.map((route, index) => <Route key={index} path={route.path} element={route.element} />)}
         <Route path="*" element={<Navigate to={portal.id === "center" ? "/center" : "/org/dashboard"} replace />} />
       </Routes>
     </ProLayout>
