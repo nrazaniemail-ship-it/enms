@@ -119,8 +119,9 @@ def create_reading(body: ReadingIn, ctx: Ctx = Depends(writer), db: Session = De
         MeterSubmissionSchedule.shift_code == body.shift_code, MeterSubmissionSchedule.active.is_(True)))
     if schedule is None:
         raise HTTPException(422, "no active schedule for this meter and shift")
+    submitted_at = datetime.now(timezone.utc)
     row = DailyEnergyReading(tenant_id=m.tenant_id, submitted_by=ctx.user.username,
-                             submitted_at=datetime.now(timezone.utc), **body.model_dump())
+                             submitted_at=submitted_at, **body.model_dump())
     db.add(row)
     try:
         db.commit()
@@ -132,10 +133,15 @@ def create_reading(body: ReadingIn, ctx: Ctx = Depends(writer), db: Session = De
         EnergyDataAlert.reading_date == body.reading_date, EnergyDataAlert.shift_code == body.shift_code,
         EnergyDataAlert.code == "DAILY_MISSING"))
     if alert and alert.status in ("open", "acknowledged"):
-        alert.status, alert.updated_at = "resolved", datetime.now(timezone.utc)
+        alert.status, alert.updated_at = "resolved", submitted_at
         alert.resolved_by = ctx.user.username
         alert.note = "Resolved automatically when the missing reading was submitted."
-        db.commit()
+    elif submitted_at > datetime.combine(body.reading_date, time(23, 59), tzinfo=timezone.utc):
+        db.add(EnergyDataAlert(tenant_id=m.tenant_id, meter_id=m.id, reading_date=body.reading_date,
+                               shift_code=body.shift_code, code="DAILY_LATE", severity="warning",
+                               status="open", due_at=submitted_at, created_at=submitted_at,
+                               updated_at=submitted_at, note="قرائت پس از پایان روز ثبت شده است."))
+    db.commit()
     return {"id": row.id}
 
 
@@ -205,11 +211,12 @@ def evaluate_due_alerts(ctx: Ctx = Depends(writer), db: Session = Depends(get_se
                                 shift_code=s.shift_code, code="DAILY_MISSING", severity="warning",
                                 status="open", due_at=due.astimezone(timezone.utc), created_at=now, updated_at=now,
                                 note="قرائت روزانه تا موعد تعیین‌شده ثبت نشده است.")
-        db.add(alert)
         try:
-            db.flush()
+            with db.begin_nested():
+                db.add(alert)
+                db.flush()
             created += 1
         except IntegrityError:
-            db.rollback()  # another worker created the same alert; uniqueness makes the run idempotent
+            pass  # another worker created the same alert; uniqueness makes the run idempotent
     db.commit()
     return {"created": created, "evaluated_at": now.isoformat()}
