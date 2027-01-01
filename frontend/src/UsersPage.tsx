@@ -13,7 +13,7 @@ export const ROLES: Record<string, string> = {
 const JSON_H = { "Content-Type": "application/json" };
 
 export function UsersPage() {
-  const table = useRef<ActionType>();
+  const table = useRef<ActionType | undefined>(undefined);
   const patch = async (id: number, body: object) => {
     const res = await api(`/v1/users/${id}`, { method: "PATCH", headers: JSON_H, body: JSON.stringify(body) });
     if (res.status === 409) message.error("نمی‌توانید دسترسی خودتان را کم یا حساب خودتان را غیرفعال کنید");
