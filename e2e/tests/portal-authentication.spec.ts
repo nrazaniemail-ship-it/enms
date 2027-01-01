@@ -134,6 +134,8 @@ test("user provisioning keeps username distinct from contact email and never sho
   await page.getByLabel("ایمیل تماس و دریافت دعوت‌نامه").fill("operator@example.test");
   await page.getByLabel("سازمان مربوطه").fill("کارخانه آزمایشی");
   await page.getByLabel("کد ملی").fill("1234567890");
+  await page.locator(".ant-select").first().click();
+  await page.getByText("تدوینگر اظهارنامه", { exact: true }).last().click();
   await page.getByRole("button", { name: "ذخیره" }).click();
   if (!requestBody) {
     const errors = await page.locator(".ant-form-item-explain-error").allTextContents();
