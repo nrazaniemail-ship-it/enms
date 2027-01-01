@@ -58,8 +58,8 @@ const queryClient = new QueryClient({
 // Navigation is presentation only. Authorization must always be enforced by the API.
 const MENUS = {
   org: [
-    { path: "/club", name: "باشگاه انرژی", icon: <ThunderboltOutlined /> },
-    { path: "/center", name: "مرکز انرژی", icon: <SafetyCertificateOutlined /> },
+    { path: "/club", name: "باشگاه انرژی", icon: <ThunderboltOutlined style={{ color: "#d48806" }} /> },
+    { path: "/center", name: "مرکز انرژی", icon: <SafetyCertificateOutlined style={{ color: "#1677a8" }} /> },
     { path: "/org/dashboard", name: "داشبورد", icon: <DashboardOutlined /> },
     { path: "/club/standards", name: "استانداردهای انرژی", icon: <BookOutlined /> },
     { path: "/org/projects", name: "پرونده‌های پیاده‌سازی", icon: <ProjectOutlined /> },
@@ -79,7 +79,7 @@ const MENUS = {
   provider: [
     { path: "/club", name: "باشگاه انرژی", icon: <ThunderboltOutlined /> },
     { path: "/center", name: "مرکز انرژی", icon: <SafetyCertificateOutlined /> },
-    { path: "/center", name: "ارزیابی‌ها", icon: <AuditOutlined /> },
+    { path: "/center/assessments", name: "ارزیابی‌ها", icon: <AuditOutlined /> },
     { path: "/center/settings", name: "تنظیمات مرکز", icon: <SettingOutlined /> },
   ],
 };
@@ -149,6 +149,7 @@ function Shell() {
         <Route path="/org/settings" element={<PortalSettingsPage portal="club" />} />
         <Route path="/org/import" element={<ImportPage />} />
         <Route path="/center/settings" element={<PortalSettingsPage portal="center" />} />
+        <Route path="/center/assessments" element={<Result title="ارزیابی‌ها" subTitle="مدیریت ارزیابی‌ها و بررسی مستندات سازمان‌های متقاضی" />} />
         <Route path="/center" element={<Result title="مرکز انرژی" subTitle="محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها" />} />
         <Route path="/provider" element={<Navigate to="/center" replace />} />
         <Route path="/club" element={<Navigate to="/org/dashboard" replace />} />
