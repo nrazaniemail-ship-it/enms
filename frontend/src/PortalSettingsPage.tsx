@@ -4,7 +4,7 @@ import {
   Space, Switch, Table, Tabs, Tag, Typography, Upload, message,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { DownloadOutlined, UploadOutlined } from "@ant-design/icons";
+import { UploadOutlined } from "@ant-design/icons";
 import { SettingsPage } from "./SettingsPage";
 import { ROLES } from "./UsersPage";
 import { PageHeading } from "./PageHeading";
@@ -177,17 +177,7 @@ function AboutTab({ portal }: { portal: Portal }) {
 
 export function PortalSettingsPage({ portal }: { portal: Portal }) {
   const [value, setValue] = useState<Preferences>(() => readSettings(portal));
-  const [api, holder] = message.useMessage();
   const update = (next: Preferences) => { setValue(next); saveSettings(portal, next); };
-  const importSettings = async (file: File) => {
-    try {
-      const parsed = JSON.parse(await file.text());
-      if (parsed.schema !== "nemo-portal-settings-v1" || parsed.portal !== portal || !parsed.settings || typeof parsed.settings !== "object") throw new Error("ساختار فایل یا محیط انتخاب‌شده معتبر نیست.");
-      const next = { ...defaults, ...parsed.settings } as Preferences;
-      update(next); api.success("تنظیمات این محیط بازیابی شد.");
-    } catch (e) { api.error(e instanceof Error ? e.message : "فایل تنظیمات قابل خواندن نیست."); }
-    return false;
-  };
   const items = [
     { key: "appearance", label: "ظاهر و نمایش", children: <AppearanceTab portal={portal} value={value} update={update} /> },
     { key: "header", label: "سربرگ گزارش", children: <ReportHeaderTab value={value} update={update} /> },
@@ -203,10 +193,6 @@ export function PortalSettingsPage({ portal }: { portal: Portal }) {
       subtitle={portal === "center"
         ? "مدیریت هویت مرکز، نقش‌ها و دسترسی‌های ارزیابی"
         : "پیکربندی محیط پیاده‌سازی استانداردهای انرژی و مدیریت سازمان"}
-      extra={<Space wrap>
-        <Button icon={<DownloadOutlined />} onClick={() => { downloadSettings(portal, value); api.success("فایل تنظیمات این محیط آماده شد."); }}>پشتیبان تنظیمات</Button>
-        <Upload accept=".json,application/json" showUploadList={false} beforeUpload={importSettings}><Button icon={<UploadOutlined />}>بازیابی تنظیمات</Button></Upload>
-      </Space>}
     />
     <Card className="content-card">
       <Tabs destroyInactiveTabPane items={items} />
