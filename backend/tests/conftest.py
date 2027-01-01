@@ -36,7 +36,8 @@ def fresh_settings(monkeypatch):
     from app.config import get_settings
     monkeypatch.setenv("EMP_SEGREGATION_OF_DUTIES", "false")
     monkeypatch.setenv("EMP_AUTH_THROTTLE_KEY", "test-only-auth-throttle-key-never-use-in-production")
-    monkeypatch.setenv("EMP_OUTBOX_ENCRYPTION_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")   # domain tests use one identity; SoD tests turn it on
+    monkeypatch.setenv("EMP_OUTBOX_ENCRYPTION_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+    monkeypatch.setenv("EMP_PUBLIC_APP_URL", "https://nemo.example.test")   # domain tests use one identity; SoD tests turn it on
     get_settings.cache_clear()
     yield
     monkeypatch.undo()
