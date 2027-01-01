@@ -106,21 +106,31 @@ def test_portal_bulk_reset_is_tenant_and_portal_scoped(auth):
     club_user = User(username="club-member", password_hash=core.hasher.hash(PW))
     center_user = User(username="center-member", password_hash=core.hasher.hash(PW))
     other_tenant_user = User(username="other-club-member", password_hash=core.hasher.hash(PW))
-    db.add_all([admin_user, club_user, center_user, other_tenant_user])
+    dual_portal_user = User(username="dual-portal-member", password_hash=core.hasher.hash(PW))
+    db.add_all([admin_user, club_user, center_user, other_tenant_user, dual_portal_user])
     db.flush()
     db.add_all([
         Membership(user_id=admin_user.id, tenant_id=50, role="club_head", portal="club"),
         Membership(user_id=club_user.id, tenant_id=50, role="operator", portal="club"),
         Membership(user_id=center_user.id, tenant_id=50, role="assessor", portal="center"),
         Membership(user_id=other_tenant_user.id, tenant_id=51, role="operator", portal="club"),
+        Membership(user_id=dual_portal_user.id, tenant_id=50, role="club_head", portal="club"),
+        Membership(user_id=dual_portal_user.id, tenant_id=52, role="center_head", portal="center"),
     ])
     db.commit()
+
+    from fastapi.testclient import TestClient
+    center_client = TestClient(app, base_url="https://testserver")
+    center_login = center_client.post("/v1/auth/login", json={
+        "username": "dual-portal-member", "password": PW, "portal": "center"
+    })
+    assert center_login.status_code == 200
 
     response = auth.post("/v1/auth/login", json={"username": "club-admin", "password": PW, "portal": "club"})
     assert response.status_code == 200
     result = auth.post("/v1/users/password/reset-all", headers=csrf(auth))
     assert result.status_code == 200
-    assert result.json() == {"reset_count": 2, "portal": "club", "must_change_password": True}
+    assert result.json() == {"reset_count": 3, "portal": "club", "must_change_password": True}
 
     db.expire_all()
     for user_id in (admin_user.id, club_user.id):
@@ -131,6 +141,11 @@ def test_portal_bulk_reset_is_tenant_and_portal_scoped(auth):
         user = db.get(User, user_id)
         assert user.must_change_password is False
         assert core.verify(user.password_hash, PW)
+    dual = db.get(User, dual_portal_user.id)
+    assert dual.must_change_password is True
+    assert core.verify(dual.password_hash, "1567")
+    # The affected account's Center session is also revoked because credentials are global per user.
+    assert center_client.get("/v1/auth/me").status_code == 401
 
     # The reset revokes the administrator's own session too.
     assert auth.get("/v1/auth/me").status_code == 401
