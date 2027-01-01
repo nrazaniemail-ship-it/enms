@@ -27,7 +27,9 @@ def enqueue_auth_email(db: Session, recipient: str, token: str, purpose: str,
     cfg = get_settings()
     base = cfg.public_app_url.rstrip("/")
     link = f"{base}/reset-password?purpose={quote(purpose)}&token={quote(token)}"
-    subject = "Nemo — activate your account" if purpose == "activation" else "Nemo — password recovery"
+    subject = ("Nemo — activate your account" if purpose == "activation"
+               else "Nemo — verify your new email" if purpose == "email_change"
+               else "Nemo — password recovery")
     payload = {"subject": subject, "text": (
         "Use this one-time link to set your Nemo password. It expires in 20 minutes.\n\n"
         f"{link}\n\nIf you did not request this, ignore this message."
