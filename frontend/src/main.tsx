@@ -124,7 +124,7 @@ function Shell() {
 
   return (
     <ConfigProvider theme={{
-      algorithm: preferences.theme === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm,
+      algorithm: preferences.theme === "dark" || (preferences.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches) ? theme.darkAlgorithm : theme.defaultAlgorithm,
       token: { fontSize: preferences.fontSize ?? 14, lineHeight: preferences.density === "compact" ? 1.35 : 1.5715 },
     }}>
     <ProLayout
