@@ -4,7 +4,7 @@ import {
   Select, Space, Switch, Table, Tabs, Tag, Typography, message,
 } from "antd";
 import {
-  ArrowRightOutlined, CopyOutlined, DeleteOutlined, EditOutlined, KeyOutlined, PlusOutlined,
+  ArrowRightOutlined, DeleteOutlined, EditOutlined, KeyOutlined, PlusOutlined,
 } from "@ant-design/icons";
 import { useNavigate, useParams } from "react-router";
 import { api } from "./api";
@@ -332,7 +332,6 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
       }
       const response = await api("/v1/users/" + authUserId + "/password/reset", { method: "POST" });
       if (!response.ok) throw new Error("صدور کد بازیابی ناموفق بود.");
-      const grant = await response.json() as { recovery_email_queued: boolean };
       update((u) => ({ ...u, authUserId, credentialStatus: "temporary" }));
       apiMessage.success("پیوند بازیابی به ایمیل ثبت‌شده کاربر ارسال شد.");
     } catch (error) {
