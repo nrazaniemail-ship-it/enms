@@ -1,6 +1,6 @@
 import { ModalForm, PageContainer, ProFormSelect, ProFormText, ProTable } from "@ant-design/pro-components";
 import { PlusOutlined } from "@ant-design/icons";
-import { Button, message, Select, Switch } from "antd";
+import { Alert, Button, Card, message, Select, Switch, Table, Tag } from "antd";
 import { useRef } from "react";
 import type { ActionType } from "@ant-design/pro-components";
 import { api } from "./api";
@@ -12,7 +12,7 @@ export const ROLES: Record<string, string> = {
 };
 const JSON_H = { "Content-Type": "application/json" };
 
-export function UsersPage() {
+const roleMatrix = Object.entries(ROLES).map(([role, label]) => ({\n  role, label, read: true, write: ["admin", "energy_manager", "plant_engineer"].includes(role), approve: ["admin", "energy_manager"].includes(role),\n}));\n\nexport function UsersPage({ portal = "club" }: { portal?: "club" | "center" }) {
   const table = useRef<ActionType | undefined>(undefined);
   const patch = async (id: number, body: object) => {
     const res = await api(`/v1/users/${id}`, { method: "PATCH", headers: JSON_H, body: JSON.stringify(body) });
@@ -23,7 +23,21 @@ export function UsersPage() {
   };
 
   return (
-    <PageContainer title="کاربران">
+    <PageContainer title="کاربران" subTitle={portal === "center" ? "مدیریت کاربران مرکز انرژی و نقش‌های ارزیابی" : "مدیریت اعضای باشگاه انرژی و سطح دسترسی آنان"}>
+      {portal === "center" && <>
+        <Alert type="info" showIcon style={{ marginBottom: 16 }}
+          message="ماتریس نقش‌ها و اختیارات"
+          description="این ماتریس صرفاً نمایشی است و از نقش‌های تعریف‌شده در Backend استخراج شده؛ تغییر نقش کاربران از طریق API مدیریت کاربران انجام می‌شود." />
+        <Card size="small" title="نقش‌ها و دامنه مجاز عملیات" style={{ marginBottom: 16 }}>
+          <Table rowKey="role" size="small" pagination={false} dataSource={roleMatrix} scroll={{ x: true }}
+            columns={[
+              { title: "نقش", dataIndex: "label" },
+              { title: "مشاهده", dataIndex: "read", render: () => <Tag color="success">مجاز</Tag> },
+              { title: "ثبت و ویرایش", dataIndex: "write", render: (v: boolean) => v ? <Tag color="success">مجاز</Tag> : <Tag>غیرمجاز</Tag> },
+              { title: "تأیید", dataIndex: "approve", render: (v: boolean) => v ? <Tag color="success">مجاز</Tag> : <Tag>غیرمجاز</Tag> },
+            ]} />
+        </Card>
+      </>}
       <ProTable<User> actionRef={table} rowKey="id" search={false} options={false} pagination={false}
         request={async () => {
           const res = await api("/v1/users");
