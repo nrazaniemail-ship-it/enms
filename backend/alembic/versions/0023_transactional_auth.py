@@ -9,6 +9,7 @@ def upgrade():
     op.add_column("app_user", sa.Column("pending_email", sa.String(254), nullable=True))
     op.add_column("app_user", sa.Column("email_change_token_hash", sa.String(64), nullable=True))
     op.add_column("app_user", sa.Column("email_change_expires_at", sa.DateTime(), nullable=True))
+    op.create_index("uq_app_user_pending_email", "app_user", ["pending_email"], unique=True)
     op.add_column("auth_session", sa.Column("family_id", sa.String(36), nullable=True))
     op.add_column("auth_session", sa.Column("purpose", sa.String(24), nullable=False, server_default="standard"))
     op.add_column("auth_session", sa.Column("replaced_by_id", sa.BigInteger(), nullable=True))
@@ -43,6 +44,7 @@ def upgrade():
 
 
 def downgrade():
+    op.drop_index("uq_app_user_pending_email", table_name="app_user")
     op.drop_column("app_user", "email_change_expires_at")
     op.drop_column("app_user", "email_change_token_hash")
     op.drop_column("app_user", "pending_email")
