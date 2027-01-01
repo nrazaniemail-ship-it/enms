@@ -140,6 +140,7 @@ def test_security_event_rls_allows_pre_auth_null_events_and_isolates_tenants(pg)
     # Failed attempts for unknown users have no tenant yet; they remain insertable
     # and visible only to the IP-throttle query for that exact source IP.
     with SL() as s:
+        s.execute(text("SELECT set_config('app.client_ip', '192.0.2.10', true)"))
         s.add(SecurityEvent(kind="login_failed", ip="192.0.2.10", tenant_id=None, portal="club"))
         s.commit()
 
