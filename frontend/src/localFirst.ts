@@ -34,8 +34,8 @@ const parse=(b:BodyInit|null|undefined)=>{if(typeof b!=="string")return {};try{r
 const copy=<T,>(v:T):T=>JSON.parse(JSON.stringify(v)) as T;
 const refresh=(p:Project)=>{p.progress={done:p.steps.filter(x=>x.status==="done"||x.status==="not_applicable").length,total:p.steps.length};return p;};
 export const getLocalStandards=()=>copy(catalog);
-export function exportLocalBackup(portal:string){return {format:"nemo-local-backup",version:1,portal,exportedAt:new Date().toISOString(),data:load(portal)};}
-export function importLocalBackup(portal:string,payload:unknown){const p=payload as any;if(!p||p.format!=="nemo-local-backup"||p.version!==1||p.portal!==portal||!p.data||p.data.version!==1)throw new Error("ساختار پشتیبان معتبر نیست یا متعلق به پورتال دیگری است.");if(!Array.isArray(p.data.projects)||!Array.isArray(p.data.meters)||!Array.isArray(p.data.readings)||!Array.isArray(p.data.alerts))throw new Error("ساختار داده‌های پشتیبان ناقص است.");save(copy(p.data),portal);}
+export function exportLocalBackup(portal:string){return {format:"nemo-local-backup",version:1,portal,exportedAt:new Date().toISOString(),data:load(portal),settings:localStorage.getItem("nemo:"+portal+":settings")};}
+export function importLocalBackup(portal:string,payload:unknown){const p=payload as any;if(!p||p.format!=="nemo-local-backup"||p.version!==1||p.portal!==portal||!p.data||p.data.version!==1)throw new Error("ساختار پشتیبان معتبر نیست یا متعلق به پورتال دیگری است.");if(!Array.isArray(p.data.projects)||!Array.isArray(p.data.meters)||!Array.isArray(p.data.readings)||!Array.isArray(p.data.alerts))throw new Error("ساختار داده‌های پشتیبان ناقص است.");save(copy(p.data),portal);if(typeof p.settings==="string")localStorage.setItem("nemo:"+portal+":settings",p.settings);window.dispatchEvent(new Event("nemo-settings-changed"));}
 export async function localFirstFetch(path:string,init:RequestInit={}):Promise<Response>{
  const method=(init.method??"GET").toUpperCase(),body=parse(init.body),s=load(),parts=path.split("?")[0].split("/").filter(Boolean);
  if(path==="/v1/standards"&&method==="GET")return json(catalog);
