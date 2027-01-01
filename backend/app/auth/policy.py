@@ -73,7 +73,8 @@ def set_policy(body: PolicyIn, request: Request, ctx: Ctx = Depends(admin), db: 
     row.updated_by, row.updated_at = ctx.user.username, utcnow()
     db.add(TenantPolicyHistory(tenant_id=tid, segregation_of_duties=body.segregation_of_duties, previous_value=before,
                                reason=row.reason, changed_by=ctx.user.username, changed_at=row.updated_at))
-    db.add(SecurityEvent(kind="policy_changed", actor_id=ctx.user.id, ip=request.client.host if request.client else None))
+    db.add(SecurityEvent(kind="policy_changed", actor_id=ctx.user.id, ip=request.client.host if request.client else None,
+                         portal=ctx.session.portal, tenant_id=tid))
     db.commit()
     return _out(db, tid)
 
