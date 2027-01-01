@@ -214,28 +214,29 @@ def evaluate_due_alerts(ctx: Ctx = Depends(writer), db: Session = Depends(get_se
         except ZoneInfoNotFoundError:
             continue
         local_now = now.astimezone(tz)
-        target = local_now.date() - timedelta(days=s.due_after_days)
-        if target.isoweekday() not in s.weekdays:
-            continue
-        hh, mm = map(int, s.due_time.split(":"))
-        due = datetime.combine(target + timedelta(days=s.due_after_days), time(hh, mm), tzinfo=tz)
-        if local_now < due:
-            continue
-        exists = db.scalar(select(DailyEnergyReading.id).where(
-            DailyEnergyReading.tenant_id == s.tenant_id, DailyEnergyReading.meter_id == s.meter_id,
-            DailyEnergyReading.reading_date == target, DailyEnergyReading.shift_code == s.shift_code).limit(1))
-        if exists:
-            continue
-        alert = EnergyDataAlert(tenant_id=s.tenant_id, meter_id=s.meter_id, reading_date=target,
-                                shift_code=s.shift_code, code="DAILY_MISSING", severity="warning",
-                                status="open", due_at=due.astimezone(timezone.utc), created_at=now, updated_at=now,
-                                note="قرائت روزانه تا موعد تعیین‌شده ثبت نشده است.")
-        try:
-            with db.begin_nested():
-                db.add(alert)
-                db.flush()
-            created += 1
-        except IntegrityError:
-            pass  # another worker created the same alert; uniqueness makes the run idempotent
+        for lag in range(s.due_after_days, s.due_after_days + 31):
+            target = local_now.date() - timedelta(days=lag)
+            if target.isoweekday() not in s.weekdays:
+                continue
+            hh, mm = map(int, s.due_time.split(":"))
+            due = datetime.combine(target + timedelta(days=s.due_after_days), time(hh, mm), tzinfo=tz)
+            if local_now < due:
+                continue
+            exists = db.scalar(select(DailyEnergyReading.id).where(
+                DailyEnergyReading.tenant_id == s.tenant_id, DailyEnergyReading.meter_id == s.meter_id,
+                DailyEnergyReading.reading_date == target, DailyEnergyReading.shift_code == s.shift_code).limit(1))
+            if exists:
+                continue
+            alert = EnergyDataAlert(tenant_id=s.tenant_id, meter_id=s.meter_id, reading_date=target,
+                                    shift_code=s.shift_code, code="DAILY_MISSING", severity="warning",
+                                    status="open", due_at=due.astimezone(timezone.utc), created_at=now, updated_at=now,
+                                    note="قرائت روزانه تا موعد تعیین‌شده ثبت نشده است.")
+            try:
+                with db.begin_nested():
+                    db.add(alert)
+                    db.flush()
+                created += 1
+            except IntegrityError:
+                pass  # another worker created the same alert; uniqueness makes the run idempotent
     db.commit()
     return {"created": created, "evaluated_at": now.isoformat()}
