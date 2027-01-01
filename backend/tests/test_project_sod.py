@@ -10,7 +10,7 @@ from tests.dbutil import as_tenant, migration_url
 from tests.test_enpi_import_api import H, client  # noqa: F401
 
 ANA, BOB = ({**H, "X-Test-User": n} for n in ("ana", "bob"))
-NEW = {"name": "ISO 50006", "standard": "iso-50006", "goal": "implementation"}
+NEW = {"name": "ISO 50006", "standard": "iso-50006", "supply_chain_position": "steelmaking", "goal": "implementation"}
 
 
 @pytest.fixture(autouse=True)
