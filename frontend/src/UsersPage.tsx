@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Alert, Button, Card, Descriptions, Form, Input, InputNumber, Modal, Popconfirm,
+  Alert, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Modal, Popconfirm,
   Select, Space, Switch, Table, Tabs, Tag, Typography, message,
 } from "antd";
 import {
@@ -21,6 +21,8 @@ type UserRecord = {
   organization?: string;
   specialties: string[];
   experienceYears?: number;
+  declarationExperience?: number;
+  assessmentExperience?: number;
   qualificationStatus?: string;
   active: boolean;
   credentialStatus: "none" | "temporary" | "active";
@@ -29,7 +31,7 @@ type UserRecord = {
 type UserFormValues = {
   name: string; email: string; phone?: string; role: string; roles?: string[];
   directoryType?: string; organization?: string; specialties?: string[];
-  experienceYears?: number; qualificationStatus?: string; active?: boolean;
+  experienceYears?: number; declarationExperience?: number; assessmentExperience?: number; qualificationStatus?: string; active?: boolean;
 };
 
 const { Title, Text } = Typography;
@@ -106,6 +108,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
           role, roles: center ? Array.from(new Set([role, ...(values.roles ?? [])])) : [role],
           directoryType: values.directoryType, organization: values.organization,
           specialties: values.specialties ?? [], experienceYears: values.experienceYears,
+          declarationExperience: values.declarationExperience, assessmentExperience: values.assessmentExperience,
           qualificationStatus: center ? "pending" : undefined, active: true,
           credentialStatus: "none", createdAt: new Date().toISOString(),
         };
@@ -117,6 +120,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
           roles: center ? Array.from(new Set([values.role, ...(values.roles ?? [])])) : [values.role],
           directoryType: values.directoryType, organization: values.organization,
           specialties: values.specialties ?? [], experienceYears: values.experienceYears,
+          declarationExperience: values.declarationExperience, assessmentExperience: values.assessmentExperience,
           qualificationStatus: values.qualificationStatus, active: values.active ?? true,
         } : u));
       }
@@ -138,6 +142,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         name: target.name, email: target.email, phone: target.phone, role: target.role,
         roles: target.roles, directoryType: target.directoryType, organization: target.organization,
         specialties: target.specialties, experienceYears: target.experienceYears,
+        declarationExperience: target.declarationExperience, assessmentExperience: target.assessmentExperience,
         qualificationStatus: target.qualificationStatus, active: target.active,
       });
       else form.setFieldsValue({ role: center ? "assessor" : "operator", roles: ["assessor"], directoryType: "assessor", active: true, specialties: [] });
@@ -155,7 +160,14 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         <Form.Item name="directoryType" label="نوع پروفایل"><Select options={Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }))} /></Form.Item>
         <Form.Item name="organization" label="سازمان مربوطه"><Input /></Form.Item>
         <Form.Item name="specialties" label="حوزه‌های تخصصی"><Select mode="tags" tokenSeparators={[",", "،"]} /></Form.Item>
-        <Form.Item name="experienceYears" label="سابقه (سال)"><InputNumber min={0} max={80} style={{ width: "100%" }} /></Form.Item>
+        <Form.Item name="experienceYears" label="سابقه تخصصی (سال)"><InputNumber min={0} max={80} style={{ width: "100%" }} /></Form.Item>
+      </>}
+      {!center && <>
+        <Form.Item name="organization" label="سازمان مربوطه" rules={[{ required: true, message: "سازمان را وارد کنید." }]}><Input /></Form.Item>
+        <Space style={{ width: "100%" }} align="start">
+          <Form.Item name="declarationExperience" label="تجربه اظهارنامه"><InputNumber min={0} style={{ width: "100%" }} /></Form.Item>
+          <Form.Item name="assessmentExperience" label="تجربه ارزیابی"><InputNumber min={0} style={{ width: "100%" }} /></Form.Item>
+        </Space>
       </>}
       {target !== "new" && <>
         {center && <Form.Item name="qualificationStatus" label="وضعیت صلاحیت"><Select options={Object.entries(QUALIFICATION).map(([value, label]) => ({ value, label }))} /></Form.Item>}
@@ -248,12 +260,16 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
             <Descriptions.Item label="وضعیت حساب"><Tag color={person.active ? "success" : "default"}>{person.active ? "فعال" : "غیرفعال"}</Tag></Descriptions.Item>
             <Descriptions.Item label="ایمیل"><span dir="ltr">{person.email}</span></Descriptions.Item>
             <Descriptions.Item label="تلفن"><span dir="ltr">{person.phone || "—"}</span></Descriptions.Item>
-            {center && <>
+            {center ? <>
               <Descriptions.Item label="نوع پروفایل">{TYPE_LABELS[person.directoryType ?? ""] ?? "—"}</Descriptions.Item>
               <Descriptions.Item label="سازمان مربوطه">{person.organization || "—"}</Descriptions.Item>
               <Descriptions.Item label="وضعیت صلاحیت">{QUALIFICATION[person.qualificationStatus ?? "pending"]}</Descriptions.Item>
               <Descriptions.Item label="حوزه‌های تخصصی">{person.specialties.join("، ") || "—"}</Descriptions.Item>
-              <Descriptions.Item label="سابقه (سال)">{person.experienceYears ?? "—"}</Descriptions.Item>
+              <Descriptions.Item label="سابقه تخصصی (سال)">{person.experienceYears ?? "—"}</Descriptions.Item>
+            </> : <>
+              <Descriptions.Item label="سازمان مربوطه">{person.organization || "—"}</Descriptions.Item>
+              <Descriptions.Item label="تجربه اظهارنامه">{person.declarationExperience ?? 0}</Descriptions.Item>
+              <Descriptions.Item label="تجربه ارزیابی">{person.assessmentExperience ?? 0}</Descriptions.Item>
             </>}
             <Descriptions.Item label="وضعیت اعتبارنامه">{person.credentialStatus === "active" ? "فعال" : person.credentialStatus === "temporary" ? "رمز موقت صادر شده" : "بدون حساب ورود"}</Descriptions.Item>
           </Descriptions>
@@ -289,6 +305,12 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
             ]} />}
           {center && <Alert style={{ marginTop: 16 }} type="info" showIcon message="دسترسی‌ها در این نسخه نمایشی ثبت محلی دارند و هنوز جایگزین کنترل دسترسی سمت سرور نیستند." />}
         </> },
+        { key: "tasks", label: "وظایف", children:
+          <Empty description="هنوز وظیفه‌ای به این کاربر تخصیص داده نشده است." /> },
+        { key: "collaboration", label: "سابقه همکاری", children:
+          <Empty description="سوابق همکاری پس از اتصال اعضا به پرونده‌های پروژه نمایش داده می‌شود." /> },
+        ...(center && person.roles.includes("lead_assessor") ? [{ key: "evaluations", label: "ارزیابی‌ها", children:
+          <Empty description="ارزیابی‌های این کاربر هنوز ثبت نشده است." /> }] : []),
         { key: "history", label: "تاریخچه ورود", children:
           <Alert type="info" showIcon message="ثبت تاریخچه ورود پس از اتصال حساب‌ها به سرویس احراز هویت فعال می‌شود." /> },
       ]} />
