@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 
 from app import __version__
-from app.api import bills, enpi
+from app.api import bills, enpi, daily_energy
 from app.auth.api import router as auth_router
 from app.value.api import router as value_router
 from app.projects.audit import router as audit_router
@@ -23,6 +23,7 @@ app.include_router(audit_router)
 app.include_router(value_router)
 app.include_router(bills.router)
 app.include_router(enpi.router)
+app.include_router(daily_energy.router)
 
 
 @app.get("/health")
