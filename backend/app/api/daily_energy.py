@@ -238,5 +238,15 @@ def evaluate_due_alerts(ctx: Ctx = Depends(writer), db: Session = Depends(get_se
                 created += 1
             except IntegrityError:
                 pass  # another worker created the same alert; uniqueness makes the run idempotent
+    # Escalate unresolved missing-data alerts after 24 hours past their deadline.
+    overdue = db.scalars(select(EnergyDataAlert).where(
+        EnergyDataAlert.tenant_id == ctx.session.tenant_id,
+        EnergyDataAlert.code == "DAILY_MISSING", EnergyDataAlert.status == "open",
+        EnergyDataAlert.due_at <= now - timedelta(hours=24)))
+    for alert in overdue:
+        if alert.severity != "critical":
+            alert.severity = "critical"
+            alert.updated_at = now
+            alert.note = "ثبت داده بیش از ۲۴ ساعت از موعد گذشته است؛ نیازمند پیگیری مدیر انرژی."
     db.commit()
     return {"created": created, "evaluated_at": now.isoformat()}
