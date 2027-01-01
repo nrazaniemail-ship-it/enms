@@ -22,7 +22,7 @@ class User(Base):
     locked_until: Mapped[datetime | None] = mapped_column(DateTime)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
     mfa_secret_encrypted: Mapped[str | None] = mapped_column(String(512))
-    mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False)\n    mfa_last_counter: Mapped[int | None] = mapped_column(BigInteger)
     recovery_code_hashes: Mapped[list] = mapped_column(JSON, default=list)
     recovery_token_hash: Mapped[str | None] = mapped_column(String(64))
     recovery_token_expires_at: Mapped[datetime | None] = mapped_column(DateTime)
