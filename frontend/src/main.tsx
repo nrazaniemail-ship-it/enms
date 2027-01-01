@@ -24,6 +24,7 @@ import { BillsPage } from "./BillsPage";
 import { UsersPage } from "./UsersPage";
 import { ImportPage } from "./ImportPage";
 import { DashboardPage } from "./DashboardPage";
+import { ClubStandardsPage } from "./ClubStandardsPage";
 
 // Ant Design 5's static APIs use the legacy ReactDOM renderer internally.
 // Bridge that renderer to React 19's createRoot API.
@@ -56,6 +57,7 @@ const queryClient = new QueryClient({
 const MENUS = {
   org: [
     { path: "/org/dashboard", name: "داشبورد" },
+    { path: "/club/standards", name: "استانداردهای انرژی" },
     { path: "/org/projects", name: "پروژه‌ها" },
     { path: "/org/standards", name: "استانداردها" },
     { path: "/org/bills", name: "قبض‌ها" },
@@ -120,6 +122,8 @@ function Shell() {
     >
       <Routes>
         <Route path="/org/dashboard" element={<DashboardPage />} />
+        <Route path="/club/standards" element={<ClubStandardsPage />} />
+        <Route path="/club/standards/:slug" element={<ClubStandardsPage />} />
         <Route path="/org/projects/:id" element={<ProjectPage />} />
         <Route path="/org/projects" element={<ProjectsPage />} />
         <Route path="/org/standards" element={<StandardsPage />} />
