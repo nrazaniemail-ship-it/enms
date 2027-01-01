@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import select
 
 from app.auth import core
 from app.auth.models import Membership, User
