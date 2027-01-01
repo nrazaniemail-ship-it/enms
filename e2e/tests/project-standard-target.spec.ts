@@ -77,14 +77,14 @@ test("new project selects ISO 50001 and displays the created project", async ({ 
   await expect(dialog.getByText("استانداردهای دارای مسیر اجرایی قابل انتخاب‌اند؛ سایر اسناد فقط مرجع هستند.")).toBeVisible();
 
   const name = "پروژه آزمون انتخاب استاندارد ۵۰۰۰۱";
-  await dialog.getByLabel("نام پروژه").fill(name);
+  await dialog.getByRole("textbox").first().fill(name);
 
-  const standard = dialog.getByLabel("استاندارد هدف");
+  const standard = dialog.getByRole("combobox").first();
   await standard.click();
   await page.getByText("ISO 50001 — ISO 50001:2018 + Amd 1:2024 · بسته تفصیلی").click();
   await expect(standard).toContainText("ISO 50001");
 
-  await dialog.getByRole("button", { name: "ذخیره" }).click();
+  await dialog.getByRole("button", { name: "تایید" }).click();
 
   await expect(page.getByText("پروژه ساخته شد")).toBeVisible();
   await expect(page.getByRole("row", { name: new RegExp(name) })).toBeVisible();
