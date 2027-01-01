@@ -234,6 +234,7 @@ def issue_recovery(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
         raise HTTPException(404, "not found")
     raw = secrets.token_urlsafe(32)
     user.recovery_token_hash = sha(raw)
+    user.recovery_token_portal, user.recovery_token_tenant_id = ctx.session.portal, ctx.session.tenant_id
     user.password_hash = hasher.hash(secrets.token_urlsafe(48))
     user.must_change_password = False
     # Admin-verified recovery also resets a lost second factor; the user must enroll again.
@@ -251,15 +252,19 @@ def redeem_recovery(body: RecoveryRedeem, request: Request, response: Response,
                     db: Session = Depends(get_session)):
     user = db.scalar(select(User).where(User.recovery_token_hash == sha(body.token)).with_for_update())
     if not user or not user.recovery_token_expires_at or user.recovery_token_expires_at <= utcnow():
-        _event(db, request, "password_recovery_failed", user.id if user else None)
+        _event(db, request, "password_recovery_failed", user.id if user else None,
+               portal=user.recovery_token_portal if user else None,
+               tenant_id=user.recovery_token_tenant_id if user else None)
         db.commit()
         raise HTTPException(400, "invalid or expired recovery grant")
+    recovery_portal, recovery_tenant = user.recovery_token_portal, user.recovery_token_tenant_id
     user.password_hash = hasher.hash(body.new_password)
     user.must_change_password = False
     user.recovery_token_hash, user.recovery_token_expires_at = None, None
+    user.recovery_token_portal, user.recovery_token_tenant_id = None, None
     user.failed_count, user.locked_until = 0, None
     _revoke(db, user.id)
-    _event(db, request, "password_recovered", user.id)
+    _event(db, request, "password_recovered", user.id, portal=recovery_portal, tenant_id=recovery_tenant)
     db.commit()
     response.delete_cookie(COOKIE)
     response.delete_cookie(CSRF_COOKIE)
