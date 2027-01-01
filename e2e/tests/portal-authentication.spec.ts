@@ -142,7 +142,7 @@ test("user provisioning keeps username distinct from contact email and never sho
     const errors = await page.locator(".ant-form-item-explain-error").allTextContents();
     throw new Error("Account form did not submit: " + errors.join(" | "));
   }
-  await expect(page.getByText("حساب ایجاد شد")).toBeVisible();
+  await expect(page.locator(".ant-modal-confirm-title")).toHaveText("حساب ایجاد شد");
   expect(requestBody).toEqual({ username: "steel.operator", display_name: "کاربر آزمایشی", email: "operator@example.test", role: "declaration_editor" });
   await expect(page.getByText(/توکن فعال‌سازی در رابط کاربری یا پاسخ API نمایش داده نمی‌شود/)).toBeVisible();
   await expect(page.getByText("کپی کد فعال‌سازی")).toHaveCount(0);
