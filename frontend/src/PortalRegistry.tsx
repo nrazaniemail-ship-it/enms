@@ -17,7 +17,7 @@ import { BaselineVersionsPage } from "./BaselineVersionsPage";
 import { BaselinePage } from "./BaselinePage";
 import { BillFormPage } from "./BillFormPage";
 import { BillsPage } from "./BillsPage";
-import { UsersPage } from "./UsersPage";
+import { UsersPage, UserProfilePage } from "./UsersPage";
 import { ImportPage } from "./ImportPage";
 import { DashboardPage } from "./DashboardPage";
 import { PortalSettingsPage } from "./PortalSettingsPage";
@@ -49,6 +49,7 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
     routes: [
       { path: "/center", element: <Result title="مرکز انرژی" subTitle="محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها" />, label: "نمای کلی مرکز", icon: <SafetyCertificateOutlined />, menu: true },
       { path: "/center/assessments", element: <Result title="ارزیابی‌ها" subTitle="مدیریت ارزیابی‌ها و بررسی مستندات سازمان‌های متقاضی" />, label: "ارزیابی‌ها", icon: <AuditOutlined />, menu: true },
+      { path: "/center/users/:id", element: <UserProfilePage portal="center" /> },
       { path: "/center/users", element: <UsersPage portal="center" />, label: "کاربران مرکز", icon: <TeamOutlined />, menu: true },
       { path: "/center/settings", element: <PortalSettingsPage portal="center" />, label: "تنظیمات مرکز", icon: <SettingOutlined />, menu: true },
       { path: "/provider", element: <Navigate to="/center" replace /> },
@@ -76,7 +77,8 @@ export const PORTAL_REGISTRY: Record<PortalId, PortalDefinition> = {
       { path: "/org/monitoring", element: <MonitoringPage />, label: "پایش", icon: <AuditOutlined />, menu: true },
       { path: "/org/indicators", element: <IndicatorsPage />, label: "شاخص‌ها", icon: <BarChartOutlined />, menu: true },
       { path: "/org/value", element: <ValuePage />, label: "دفتر ارزش", icon: <FundOutlined />, menu: true },
-      { path: "/org/users", element: <UsersPage />, label: "کاربران", icon: <TeamOutlined />, menu: true },
+      { path: "/org/users/:id", element: <UserProfilePage portal="club" /> },
+      { path: "/org/users", element: <UsersPage portal="club" />, label: "کاربران", icon: <TeamOutlined />, menu: true },
       { path: "/org/settings", element: <PortalSettingsPage portal="club" />, label: "تنظیمات باشگاه", icon: <SettingOutlined />, menu: true },
       { path: "/club", element: <Navigate to="/org/dashboard" replace /> },
     ],
