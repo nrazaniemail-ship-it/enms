@@ -322,16 +322,17 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
     try {
       let authUserId = person.authUserId;
       if (!authUserId) {
+        if (!person.username) throw new Error("ابتدا برای این پروفایل یک نام کاربری مستقل از ایمیل ثبت کنید.");
         const response = await api("/v1/users", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: person.username || person.email, email: person.email, role: person.role }),
+          body: JSON.stringify({ username: person.username, email: person.email, role: person.role }),
         });
         if (!response.ok) throw new Error("ایجاد حساب ورود ناموفق بود؛ ممکن است این نام کاربری قبلاً ثبت شده باشد.");
         const account = await response.json() as { id: number };
         authUserId = account.id;
       }
       const response = await api("/v1/users/" + authUserId + "/password/reset", { method: "POST" });
-      if (!response.ok) throw new Error("صدور کد بازیابی ناموفق بود.");
+      if (!response.ok) throw new Error("ارسال پیوند بازیابی ناموفق بود.");
       update((u) => ({ ...u, authUserId, credentialStatus: "temporary" }));
       apiMessage.success("پیوند بازیابی به ایمیل ثبت‌شده کاربر ارسال شد.");
     } catch (error) {
