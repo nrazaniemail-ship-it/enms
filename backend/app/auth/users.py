@@ -71,7 +71,7 @@ def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin
 
 
 @router.patch("/{user_id}")
-def update_user(user_id: int, body: Patch, request: Request, ctx: Ctx = Depends(admin),
+def update_user(user_id: int, body: Patch, request: Request, ctx: Ctx = Depends(portal_admin),
                 db: Session = Depends(get_session)):
     _check_role(body.role)
     u, m = _member(db, ctx, user_id)
