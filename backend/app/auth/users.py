@@ -15,8 +15,7 @@ router = APIRouter(prefix="/v1/users", tags=["users"])
 
 
 class NewUser(BaseModel):
-    username: str = Field(pattern=r"^[A-Za-z0-9._-]{3,64}$")
-    password: str = Field(default="1567", min_length=4, max_length=256)
+    username: str = Field(pattern=r"^[A-Za-z0-9._@+-]{3,64}$")
     role: str
 
 
@@ -55,7 +54,7 @@ def list_users(ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_sessi
 
 
 @router.post("", status_code=201)
-def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(admin), db: Session = Depends(get_session)):
+def create_user(body: NewUser, request: Request, ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
     _check_role(body.role)
     try:
         u = User(username=body.username.lower(), password_hash=hasher.hash("1567"), must_change_password=True)
