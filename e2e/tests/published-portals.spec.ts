@@ -54,13 +54,14 @@ test("landing page loads and both portal entry buttons navigate", async ({ page 
 
   await center.click();
   await expect(page).toHaveURL(/\/center$/);
-  await expect(page.getByText("محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "مرکز انرژی" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "ارزیابی‌ها" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "کاربران مرکز" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "تنظیمات مرکز" })).toBeVisible();
 
   await page.goto("./");
-  await club.click();
+  const clubEntry = page.getByRole("button", { name: "ورود به باشگاه انرژی" });
+  await clubEntry.click();
   await expect(page).toHaveURL(/\/org\/dashboard$/);
   await expect(page.getByText("باشگاه انرژی").first()).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "داشبورد" })).toBeVisible();
@@ -69,9 +70,9 @@ test("landing page loads and both portal entry buttons navigate", async ({ page 
 });
 
 const directRoutes = [
-  { path: "/center", expected: /\/center$/ , text: "محیط ارزیابی استانداردهای انرژی" },
+  { path: "/center", expected: /\/center$/, heading: "مرکز انرژی" },
   { path: "/center/assessments", expected: /\/center\/assessments$/, text: "ارزیابی‌ها" },
-  { path: "/center/users", expected: /\/center\/users$/, text: "کاربران مرکز" },
+  { path: "/center/users", expected: /\/center\/users$/, text: "کاربران" },
   { path: "/center/settings", expected: /\/center\/settings$/, text: "تنظیمات مرکز" },
   { path: "/org/dashboard", expected: /\/org\/dashboard$/, text: "داشبورد" },
   { path: "/org/projects", expected: /\/org\/projects$/, text: "پرونده‌های پیاده‌سازی" },
@@ -85,7 +86,8 @@ for (const route of directRoutes) {
     observe(page);
     await page.goto(route.path.slice(1));
     await expect(page).toHaveURL(route.expected);
-    await expect(page.getByText(route.text).first()).toBeVisible();
+    if ("heading" in route) await expect(page.getByRole("heading", { name: route.heading })).toBeVisible();
+    else await expect(page.getByText(route.text).first()).toBeVisible();
   });
 }
 
