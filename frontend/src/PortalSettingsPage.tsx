@@ -67,11 +67,11 @@ function AppearanceTab({ portal, value, update }: { portal: Portal; value: Prefe
     </Card>
     <Card title="چیدمان منوی اصلی" size="small">
       <Space direction="vertical">
-        <Radio.Group value={value.menuSide} onChange={(e) => set("menuSide", e.target.value)} optionType="button"
-          options={[{ value: "right", label: "منوی عمودی راست" }, { value: "left", label: "منوی عمودی چپ" }]} />
+        <Typography.Text type="secondary">منوی عمودی راست‌چین مطابق زبان فارسی</Typography.Text>
         <Switch checked={value.startCollapsed} onChange={(v) => set("startCollapsed", v)} checkedChildren="شروع جمع‌شده" unCheckedChildren="شروع باز" />
       </Space>
       <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>در حالت جمع‌شده، نشان تصویری مرکز انرژی و باشگاه انرژی در کنار عنوان‌های منو باقی می‌ماند.</Typography.Paragraph>
+      <Button type="primary" onClick={() => window.location.reload()}>اعمال پوسته و چیدمان</Button>
     </Card>
   </Space>;
 }
