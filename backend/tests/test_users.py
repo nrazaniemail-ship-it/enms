@@ -98,3 +98,24 @@ def test_center_head_can_manage_only_center_members(auth):
     assert created.json()["portal"] == "center"
     assert created.json()["must_change_password"] is True
     assert auth.get("/v1/users").json()[0]["portal"] == "center"
+
+
+def test_role_assignment_is_restricted_to_the_current_portal(auth):
+    db = next(app.dependency_overrides[get_session]())
+    center_admin = User(username="center-role-admin", password_hash=core.hasher.hash(PW))
+    db.add(center_admin)
+    db.flush()
+    db.add(Membership(user_id=center_admin.id, tenant_id=199, role="center_head", portal="center"))
+    db.commit()
+
+    # A club administrator cannot grant Center privileges in the Club portal.
+    club_headers = login(auth, "boss")
+    assert auth.post("/v1/users", json={"username": "club-assessor", "role": "assessor"}, headers=club_headers).status_code == 422
+    assert auth.patch(f"/v1/users/{ids(auth)['sara']}", json={"role": "center_head"}, headers=club_headers).status_code == 422
+
+    # A Center administrator cannot grant the global admin/Club roles in Center.
+    auth.cookies.clear()
+    assert auth.post("/v1/auth/login", json={"username": "center-role-admin", "password": PW, "portal": "center"}).status_code == 200
+    center_headers = {"X-CSRF-Token": auth.cookies["nemo_csrf"]}
+    assert auth.post("/v1/users", json={"username": "center-admin-escalation", "role": "admin"}, headers=center_headers).status_code == 422
+    assert auth.post("/v1/users", json={"username": "center-club-escalation", "role": "club_head"}, headers=center_headers).status_code == 422
