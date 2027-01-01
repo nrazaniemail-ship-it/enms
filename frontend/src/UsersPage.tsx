@@ -133,6 +133,11 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
     setSaving(true);
     try {
       const users = readUsers(portal);
+      const normalizedEmail = values.email.trim().toLowerCase();
+      if (users.some((u) => u.id !== (target && target !== "new" ? target.id : "") && u.email.toLowerCase() === normalizedEmail)) {
+        api.error("این ایمیل قبلاً برای کاربر دیگری ثبت شده است.");
+        return;
+      }
       if (target === "new") {
         const role = values.role;
         const record: UserRecord = {
@@ -269,6 +274,16 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
     <Button style={{ marginTop: 16 }} icon={<ArrowRightOutlined />} onClick={back}>بازگشت به کاربران</Button>
   </div>;
   const roleOptions = Object.entries(center ? CENTER_ROLES : ROLES);
+  const assignRole = (code: string, active: boolean) => update((u) => {
+    const roles = active ? u.roles.filter((r) => r !== code) : Array.from(new Set([...u.roles, code]));
+    const primary = center
+      ? ["center_head", "lead_assessor", "assessor", "excellence_officer", "center_staff"].find((r) => roles.includes(r)) ?? u.role
+      : u.role;
+    return {
+      ...u, roles, role: primary,
+      code: preserveOrReissueCode(u, portal, primary, roles, u.directoryType, readUsers(portal)),
+    };
+  });
   const issue = () => {
     const password = temporaryPassword();
     update((u) => ({ ...u, credentialStatus: "temporary" }));
@@ -327,9 +342,7 @@ export function UserProfilePage({ portal = "club" }: { portal?: Portal }) {
             {roleOptions.map(([code, label]) => {
               const active = person.roles.includes(code);
               return <Popconfirm key={code} title={active ? "این نقش لغو شود؟" : "این نقش افزوده شود؟"}
-                okText="تأیید" cancelText="انصراف" disabled={active && code === person.role} onConfirm={() => update((u) => ({
-                  ...u, roles: active ? u.roles.filter((r) => r !== code) : [...u.roles, code],
-                }))}>
+                okText="تأیید" cancelText="انصراف" disabled={active && code === person.role} onConfirm={() => assignRole(code, active)}>
                 <Tag color={active ? "blue" : "default"} style={{ cursor: "pointer", padding: "5px 10px" }}>{active ? "✓ " : "+ "}{label}</Tag>
               </Popconfirm>;
             })}
