@@ -49,6 +49,7 @@ test("local-first daily energy lifecycle validates meters, shifts, readings and 
   expect(result.duplicateReading.status).toBe(409);
   expect(result.wrongUnit.status).toBe(422);
   expect(result.low?.code).toBe("DAILY_LOW");
+  expect(result.missing?.code).toBe("DAILY_MISSING");
   expect(result.resolved?.data.status).toBe("resolved");
   expect(result.evaluated.status).toBe(200);
   expect(result.evaluated.data.created).toBeGreaterThanOrEqual(0);
