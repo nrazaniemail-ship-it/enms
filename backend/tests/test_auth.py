@@ -322,6 +322,8 @@ def test_email_change_requires_ownership_confirmation(auth):
     db = next(app.dependency_overrides[get_session]())
     user = db.scalar(select(User).where(User.username == "sara"))
     user.email = "sara-old@example.test"
+    user.recovery_token_hash = core.sha("stale-recovery-token")
+    user.recovery_token_expires_at = utcnow() + timedelta(minutes=10)
     db.commit()
     assert login(auth).status_code == 200
     requested = auth.post("/v1/auth/email/change/request",
@@ -336,5 +338,6 @@ def test_email_change_requires_ownership_confirmation(auth):
     db.expire_all()
     assert db.get(User, user.id).email == "sara-new@example.test"
     assert db.get(User, user.id).pending_email is None
+    assert db.get(User, user.id).recovery_token_hash is None
 
 
