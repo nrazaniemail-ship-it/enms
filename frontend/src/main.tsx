@@ -81,6 +81,7 @@ const MENUS = {
     { path: "/club", name: "باشگاه انرژی", icon: <ThunderboltOutlined /> },
     { path: "/center", name: "مرکز انرژی", icon: <SafetyCertificateOutlined /> },
     { path: "/center/assessments", name: "ارزیابی‌ها", icon: <AuditOutlined /> },
+    { path: "/center/users", name: "کاربران مرکز", icon: <TeamOutlined /> },
     { path: "/center/settings", name: "تنظیمات مرکز", icon: <SettingOutlined /> },
   ],
 };
@@ -130,7 +131,7 @@ function Shell() {
     <ProLayout
       collapsed={collapsed}
       onCollapse={setCollapsed}
-      title="نمو"
+      title={portal === "provider" ? "مرکز انرژی" : "باشگاه انرژی"}
       logo={<img src={`${import.meta.env.BASE_URL}nemo-logo.png`} alt="نمو" style={{ width: 42, height: 42, objectFit: "contain" }} />}
       layout="mix"
       location={{ pathname }}
@@ -162,6 +163,7 @@ function Shell() {
         <Route path="/org/baseline" element={<BaselinePage />} />
         <Route path="/org/settings" element={<PortalSettingsPage portal="club" />} />
         <Route path="/org/import" element={<ImportPage />} />
+        <Route path="/center/users" element={<UsersPage portal="center" />} />
         <Route path="/center/settings" element={<PortalSettingsPage portal="center" />} />
         <Route path="/center/assessments" element={<Result title="ارزیابی‌ها" subTitle="مدیریت ارزیابی‌ها و بررسی مستندات سازمان‌های متقاضی" />} />
         <Route path="/center" element={<Result title="مرکز انرژی" subTitle="محیط ارزیابی استانداردهای انرژی و بررسی اظهارنامه و مستندات سازمان‌ها" />} />
