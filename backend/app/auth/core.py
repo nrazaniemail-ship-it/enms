@@ -35,6 +35,7 @@ class Ctx:
     session: AuthSession
     role: str
     portal: str = "club"
+    csrf_token: str = ""
 
 
 def current(request: Request, db: Session = Depends(get_session)) -> Ctx:
@@ -48,10 +49,11 @@ def current(request: Request, db: Session = Depends(get_session)) -> Ctx:
         raise HTTPException(401, "not authenticated")
     if user.must_change_password and not (request.url.path.endswith("/password/change") or request.url.path.endswith("/me") or request.url.path.endswith("/logout")):
         raise HTTPException(403, "password change required", headers={"X-Nemo-Auth-Action": "change-password"})
+    csrf_token = sha("nemo-csrf:" + token)
     if request.method not in {"GET", "HEAD", "OPTIONS"} and sha(request.headers.get("x-csrf-token", "")) != s.csrf_hash:
         raise HTTPException(403, "CSRF check failed")
     bind_tenant(db, s.tenant_id)      # from here on, PostgreSQL itself only shows this organisation's rows
-    return Ctx(user, s, m.role)
+    return Ctx(user, s, m.role, csrf_token=csrf_token)
 
 
 def _require(roles: set[str]):
