@@ -21,6 +21,7 @@ type Preferences = {
   reportSubtitle: string;
   footer: string;
   logo?: string;
+  logo2?: string;
   palette?: string; fontFamily?: string; showBook?: boolean; showGuide?: boolean;
   floatingSide?: "left" | "right"; menuLayout?: "side" | "top"; dashboardStyle?: "cards" | "compact" | "analytics";
   reportTemplate?: string; reportColor?: string; paperSize?: string; orientation?: string;
