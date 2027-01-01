@@ -34,8 +34,10 @@ def test_daily_reading_and_missing_alert_lifecycle():
         "meter_id": meter_id, "reading_date": reading_date, "shift_code": "day",
         "value": "1250.50", "unit": "kWh", "source": "manual"})
     assert reading.status_code == 201
-    alert = client.get("/v1/daily-energy/alerts", headers=H).json()[0]
-    assert alert["id"] == alert_id and alert["status"] == "resolved"
+    alerts = client.get("/v1/daily-energy/alerts", headers=H).json()
+    missing = next(a for a in alerts if a["id"] == alert_id)
+    assert missing["status"] == "resolved"
+    assert any(a["code"] == "DAILY_LATE" and a["status"] == "open" for a in alerts)
     assert client.post("/v1/daily-energy/readings", headers=H, json={
         "meter_id": meter_id, "reading_date": reading_date, "shift_code": "day",
         "value": "1250.50", "unit": "kWh"}).status_code == 409
