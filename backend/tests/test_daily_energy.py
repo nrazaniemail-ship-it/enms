@@ -9,7 +9,7 @@ def _meter():
     assert b.status_code == 201
     m = client.post("/v1/daily-energy/meters", headers=H, json={
         "boundary_id": b.json()["id"], "code": "MTR-DAILY", "name": "کنتور برق اصلی",
-        "carrier": "electricity", "unit": "kWh"})
+        "carrier": "electricity", "unit": "kWh", "max_daily_value": 1000})
     assert m.status_code == 201
     meter_id = m.json()["id"]
     schedule = client.put(f"/v1/daily-energy/meters/{meter_id}/schedules/day", headers=H, json={
@@ -38,6 +38,7 @@ def test_daily_reading_and_missing_alert_lifecycle():
     missing = next(a for a in alerts if a["id"] == alert_id)
     assert missing["status"] == "resolved"
     assert any(a["code"] == "DAILY_LATE" and a["status"] == "open" for a in alerts)
+    assert any(a["code"] == "DAILY_SPIKE" and a["severity"] == "critical" for a in alerts)
     assert client.post("/v1/daily-energy/readings", headers=H, json={
         "meter_id": meter_id, "reading_date": reading_date, "shift_code": "day",
         "value": "1250.50", "unit": "kWh"}).status_code == 409
