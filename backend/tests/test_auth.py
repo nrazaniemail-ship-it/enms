@@ -231,6 +231,7 @@ def test_portal_sessions_are_separate_and_bound_to_their_memberships(auth):
 
 def test_login_requires_json_and_throttles_ip_failures(auth):
     from app.config import get_settings
+    db = next(app.dependency_overrides[get_session]())
 
     settings = get_settings()
     original_limit = settings.ip_max_failures
