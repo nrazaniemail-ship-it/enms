@@ -393,6 +393,11 @@ def confirm_email_change(body: EmailChangeConfirm, request: Request, db: Session
         bind_tenant(db, membership.tenant_id)
     user.email = user.pending_email
     user.pending_email, user.email_change_token_hash, user.email_change_expires_at = None, None, None
+    # Invalidate any outstanding recovery link sent to the previous address.
+    user.recovery_token_hash = None
+    user.recovery_token_expires_at = None
+    user.recovery_token_portal = None
+    user.recovery_token_tenant_id = None
     _event(db, request, "email_changed", user.id,
            portal=membership.portal if membership else None,
            tenant_id=membership.tenant_id if membership else None)
