@@ -363,7 +363,7 @@ def request_email_change(body: EmailChangeRequest, request: Request,
         raise HTTPException(400, "wrong current password")
     if body.new_email == (user.email or "").lower():
         raise HTTPException(409, "email is already registered")
-    if db.scalar(select(User.id).where((User.email == body.new_email) | (User.pending_email == body.new_email),
+    if db.scalar(select(User.id).where((User.email == body.new_email) | (User.pending_email == body.new_email) | (User.username == body.new_email),
                                        User.id != user.id)):
         raise HTTPException(409, "email is unavailable")
     token = secrets.token_urlsafe(32)
