@@ -22,6 +22,9 @@ class User(Base):
     # username remains a compatibility/display alias for existing installations.
     username: Mapped[str] = mapped_column(String(64), unique=True)
     email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    pending_email: Mapped[str | None] = mapped_column(String(254))
+    email_change_token_hash: Mapped[str | None] = mapped_column(String(64))
+    email_change_expires_at: Mapped[datetime | None] = mapped_column(DateTime)
     password_hash: Mapped[str] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     failed_count: Mapped[int] = mapped_column(Integer, default=0)
