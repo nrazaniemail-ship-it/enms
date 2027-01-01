@@ -20,6 +20,7 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     failed_count: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class Membership(Base):
@@ -29,6 +30,7 @@ class Membership(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), index=True)
     tenant_id: Mapped[int] = mapped_column(BigInteger)
     role: Mapped[str] = mapped_column(String(32))
+    portal: Mapped[str] = mapped_column(String(16), default="club")
 
 
 class AuthSession(Base):
@@ -36,6 +38,7 @@ class AuthSession(Base):
     id: Mapped[int] = mapped_column(PK, primary_key=True, autoincrement=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), index=True)
     tenant_id: Mapped[int] = mapped_column(BigInteger)
+    portal: Mapped[str] = mapped_column(String(16), default="club")
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     csrf_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
