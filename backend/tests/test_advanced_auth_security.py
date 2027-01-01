@@ -9,6 +9,7 @@ from app.auth.models import AuthSession, Membership, SecurityEvent, User, utcnow
 from app.config import get_settings
 from app.db import get_session
 from app.main import app
+from tests.test_enpi_import_api import client  # noqa: F401
 
 
 PW = "correct-horse-battery"
