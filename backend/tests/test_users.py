@@ -68,3 +68,33 @@ def test_deactivation_kills_live_sessions_and_self_lockout_blocked(auth):
     for k, v in sara_cookies.items():
         auth.cookies.set(k, v)
     assert auth.get("/v1/auth/me").status_code == 401 and sara_h
+
+
+def test_portal_wide_reset_revokes_sessions_and_forces_change(auth):
+    h = login(auth, "boss")
+    response = auth.post("/v1/users/password/reset-all", headers=h)
+    assert response.status_code == 200
+    assert response.json()["reset_count"] == 2
+    auth.cookies.clear()
+    assert auth.post("/v1/auth/login", json={"username": "boss", "password": PW, "portal": "club"}).status_code == 401
+    auth.cookies.clear()
+    temp = auth.post("/v1/auth/login", json={"username": "boss", "password": "1567", "portal": "club"})
+    assert temp.status_code == 200
+    assert temp.json()["must_change_password"] is True
+
+
+def test_center_head_can_manage_only_center_members(auth):
+    db = next(app.dependency_overrides[get_session]())
+    user = User(username="center-boss", password_hash=core.hasher.hash(PW))
+    db.add(user)
+    db.flush()
+    db.add(Membership(user_id=user.id, tenant_id=99, role="center_head", portal="center"))
+    db.commit()
+    auth.cookies.clear()
+    assert auth.post("/v1/auth/login", json={"username": "center-boss", "password": PW, "portal": "center"}).status_code == 200
+    headers = {"X-CSRF-Token": auth.cookies["nemo_csrf"]}
+    created = auth.post("/v1/users", json={"username": "assessor@example.org", "role": "assessor"}, headers=headers)
+    assert created.status_code == 201
+    assert created.json()["portal"] == "center"
+    assert created.json()["must_change_password"] is True
+    assert auth.get("/v1/users").json()[0]["portal"] == "center"
