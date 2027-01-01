@@ -47,6 +47,7 @@ function readSettings(portal: Portal): Preferences {
 }
 function saveSettings(portal: Portal, value: Preferences) {
   localStorage.setItem(keyOf(portal), JSON.stringify(value));
+  window.dispatchEvent(new Event("nemo-settings-changed"));
 }
 const roleRows = [
   { role: "admin", read: true, write: true, approve: true, note: "مدیریت سامانه و سیاست‌های سازمان" },
