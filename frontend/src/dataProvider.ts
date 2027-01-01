@@ -10,12 +10,16 @@ const RESOURCE_ENDPOINTS: Record<string, string> = {
   standards: "/v1/standards",
   bills: "/v1/bills",
   users: "/v1/users",
-  registers: "/v1/registers",
+  boundaries: "/v1/enpi/boundaries",
+  definitions: "/v1/enpi/definitions",
   baselines: "/v1/enpi/baselines",
-  monitoring: "/v1/enpi/monitoring",
-  indicators: "/v1/enpi/indicators",
-  value: "/v1/value",
-  imports: "/v1/enpi/imports",
+  "user-needs": "/v1/enpi/user-needs",
+  variables: "/v1/enpi/variables",
+  events: "/v1/enpi/events",
+  "data-quality": "/v1/enpi/data-quality",
+  flows: "/v1/enpi/flows",
+  "monitoring-reports": "/v1/enpi/monitoring/reports",
+  "value-entries": "/v1/value/entries",
 };
 
 const endpointFor = (resource: string) => RESOURCE_ENDPOINTS[resource] ?? `/v1/${resource}`;
