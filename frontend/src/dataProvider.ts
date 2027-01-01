@@ -39,6 +39,13 @@ async function readResponse(response: Response): Promise<unknown> {
 const asRecord = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" ? value as Record<string, unknown> : {};
 
+type GetOneInput = Parameters<NonNullable<DataProvider["getOne"]>>[0];
+type GetManyInput = Parameters<NonNullable<DataProvider["getMany"]>>[0];
+type CreateInput = Parameters<NonNullable<DataProvider["create"]>>[0];
+type UpdateInput = Parameters<NonNullable<DataProvider["update"]>>[0];
+type DeleteOneInput = Parameters<NonNullable<DataProvider["deleteOne"]>>[0];
+type CustomInput = Parameters<NonNullable<DataProvider["custom"]>>[0];
+
 const dataProvider: DataProvider = {
   getApiUrl: () => import.meta.env.VITE_API_BASE_URL ?? "",
 
@@ -69,12 +76,12 @@ const dataProvider: DataProvider = {
     return { data: rows, total: Number.isFinite(total) ? total : rows.length };
   },
 
-  getOne: async <TData extends BaseRecord = BaseRecord>({ resource, id }) => {
+  getOne: async <TData extends BaseRecord = BaseRecord>(params: GetOneInput) => {\n    const { resource, id } = params;
     const response = await api(`${endpointFor(resource)}/${encodeURIComponent(String(id))}`);
     return { data: await readResponse(response) as TData };
   },
 
-  getMany: async <TData extends BaseRecord = BaseRecord>({ resource, ids }) => {
+  getMany: async <TData extends BaseRecord = BaseRecord>(params: GetManyInput) => {\n    const { resource, ids } = params;
     const data = await Promise.all(ids.map(async (id) => {
       const response = await api(`${endpointFor(resource)}/${encodeURIComponent(String(id))}`);
       return await readResponse(response) as TData;
@@ -82,7 +89,7 @@ const dataProvider: DataProvider = {
     return { data };
   },
 
-  create: async <TData extends BaseRecord = BaseRecord, TVariables = {}>({ resource, variables }) => {
+  create: async <TData extends BaseRecord = BaseRecord, TVariables = {}>(params: CreateInput) => {\n    const { resource, variables } = params;
     const response = await api(endpointFor(resource), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -91,7 +98,7 @@ const dataProvider: DataProvider = {
     return { data: await readResponse(response) as TData };
   },
 
-  update: async <TData extends BaseRecord = BaseRecord, TVariables = {}>({ resource, id, variables }) => {
+  update: async <TData extends BaseRecord = BaseRecord, TVariables = {}>(params: UpdateInput) => {\n    const { resource, id, variables } = params;
     const response = await api(`${endpointFor(resource)}/${encodeURIComponent(String(id))}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -100,12 +107,12 @@ const dataProvider: DataProvider = {
     return { data: await readResponse(response) as TData };
   },
 
-  deleteOne: async <TData extends BaseRecord = BaseRecord, TVariables = {}>({ resource, id }) => {
+  deleteOne: async <TData extends BaseRecord = BaseRecord, TVariables = {}>(params: DeleteOneInput) => {\n    const { resource, id } = params;
     const response = await api(`${endpointFor(resource)}/${encodeURIComponent(String(id))}`, { method: "DELETE" });
     return { data: (await readResponse(response) ?? { id }) as TData };
   },
 
-  custom: async <TData extends BaseRecord = BaseRecord, TQuery = unknown, TPayload = unknown>({ url, method, payload, query, headers }) => {
+  custom: async <TData extends BaseRecord = BaseRecord, TQuery = unknown, TPayload = unknown>(params: CustomInput) => {\n    const { url, method, payload, query, headers } = params;
     const target = new URL(url, window.location.origin);
     Object.entries(query ?? {}).forEach(([key, value]) => {
       if (value !== undefined && value !== null) target.searchParams.set(key, String(value));
