@@ -102,3 +102,20 @@ def reset_password(user_id: int, request: Request, ctx: Ctx = Depends(portal_adm
     db.commit()
     return {"id": user.id, "username": user.username, "portal": membership.portal,
             "must_change_password": True, "temporary_password_issued": True}
+
+
+
+@router.post("/password/reset-all")
+def reset_all_passwords(request: Request, ctx: Ctx = Depends(portal_admin), db: Session = Depends(get_session)):
+    rows = db.scalars(select(User).join(Membership, Membership.user_id == User.id).where(
+        Membership.tenant_id == ctx.session.tenant_id, Membership.portal == ctx.session.portal)).all()
+    for user in rows:
+        user.password_hash = hasher.hash("1567")
+        user.must_change_password = True
+        user.failed_count, user.locked_until = 0, None
+    db.execute(update(AuthSession).where(
+        AuthSession.tenant_id == ctx.session.tenant_id, AuthSession.portal == ctx.session.portal,
+        AuthSession.revoked_at.is_(None)).values(revoked_at=utcnow()))
+    _log(db, request, ctx, "portal_passwords_reset", ctx.user.id)
+    db.commit()
+    return {"reset_count": len(rows), "portal": ctx.session.portal, "must_change_password": True}
