@@ -136,11 +136,15 @@ def create_reading(body: ReadingIn, ctx: Ctx = Depends(writer), db: Session = De
         alert.status, alert.updated_at = "resolved", submitted_at
         alert.resolved_by = ctx.user.username
         alert.note = "Resolved automatically when the missing reading was submitted."
-    elif submitted_at > datetime.combine(body.reading_date, time(23, 59), tzinfo=timezone.utc):
-        db.add(EnergyDataAlert(tenant_id=m.tenant_id, meter_id=m.id, reading_date=body.reading_date,
-                               shift_code=body.shift_code, code="DAILY_LATE", severity="warning",
-                               status="open", due_at=submitted_at, created_at=submitted_at,
-                               updated_at=submitted_at, note="قرائت پس از پایان روز ثبت شده است."))
+    else:
+        due_local = datetime.combine(body.reading_date + timedelta(days=schedule.due_after_days),
+                                     time(*map(int, schedule.due_time.split(":"))),
+                                     tzinfo=ZoneInfo(schedule.timezone))
+        if submitted_at > due_local.astimezone(timezone.utc):
+            db.add(EnergyDataAlert(tenant_id=m.tenant_id, meter_id=m.id, reading_date=body.reading_date,
+                                   shift_code=body.shift_code, code="DAILY_LATE", severity="warning",
+                                   status="open", due_at=due_local.astimezone(timezone.utc), created_at=submitted_at,
+                                   updated_at=submitted_at, note="قرائت پس از موعد مقرر ثبت شده است."))
     db.commit()
     return {"id": row.id}
 
