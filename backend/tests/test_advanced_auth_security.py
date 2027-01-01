@@ -91,7 +91,7 @@ def test_admin_recovery_grant_is_single_use_and_revokes_sessions(secured_auth):
     assert c.post("/v1/auth/login", json={"username": admin.username, "password": PW, "portal": "club"}).status_code == 200
     csrf = {"X-CSRF-Token": c.cookies["nemo_csrf"]}
     issued = c.post(f"/v1/auth/recovery/admin-issue/{target.id}", headers=csrf)
-    assert issued.status_code == 200
+    assert issued.status_code == 200, issued.text
     token = issued.json()["recovery_token"]
     redeemed = c.post("/v1/auth/recovery/redeem", json={"token": token, "new_password": "new-secure-password-2027"})
     assert redeemed.status_code == 204
@@ -107,5 +107,5 @@ def test_security_events_are_portal_admin_scoped(secured_auth):
     db.commit()
     assert c.post("/v1/auth/login", json={"username": admin.username, "password": PW, "portal": "club"}).status_code == 200
     events = c.get("/v1/auth/security/events")
-    assert events.status_code == 200
+    assert events.status_code == 200, events.text
     assert any(event["kind"] == "test_security_event" for event in events.json())
