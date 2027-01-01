@@ -1,7 +1,9 @@
 import { localFirstFetch } from "./localFirst";
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/+$/, "");
-export const API_CONFIGURED = import.meta.env.DEV || Boolean(API_BASE_URL);
+// GitHub Pages is a static host, never a valid authentication API origin.
+const IS_GITHUB_PAGES_ORIGIN = /https?:\\/\\/[^/]+\\.github\\.io(?:\\/|$)/i.test(API_BASE_URL);
+export const API_CONFIGURED = import.meta.env.DEV || Boolean(API_BASE_URL && !IS_GITHUB_PAGES_ORIGIN);
 let csrfToken = "";
 export function setCsrfToken(value: string) { csrfToken = value; }
 const csrf = () => csrfToken;
