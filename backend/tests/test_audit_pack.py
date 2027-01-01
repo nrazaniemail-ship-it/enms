@@ -25,7 +25,7 @@ def _evidence(c, pid, code, hdr, title="Bills 2025"):
 
 
 def _scenario(c):
-    pid = c.post("/v1/projects", headers=ANA, json={"name": "ISO 50006 <b>x</b>", "standard": "iso-50006", "goal": "implementation"}).json()["id"]
+    pid = c.post("/v1/projects", headers=ANA, json={"name": "ISO 50006 <b>x</b>", "standard": "iso-50006", "supply_chain_position": "steelmaking", "goal": "implementation"}).json()["id"]
     _evidence(c, pid, "S01", ANA, title=XSS)
     assert c.patch(f"/v1/projects/{pid}/steps/S01", headers=BOB, json={"status": "done"}).status_code == 200      # proper: ana worked, bob closed
     bid = _validated(c, ANA)
