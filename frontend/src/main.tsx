@@ -1,6 +1,6 @@
-import { unstableSetRender, ConfigProvider, Result, Segmented } from "antd";
+import { unstableSetRender, ConfigProvider, Result, Segmented, Button, Space } from "antd";
 import { ProLayout } from "@ant-design/pro-components";
-import { Authenticated, Refine, useGetIdentity } from "@refinedev/core";
+import { Authenticated, Refine, useGetIdentity, useLogout } from "@refinedev/core";
 import routerProvider from "@refinedev/react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { createRoot, type Root } from "react-dom/client";
@@ -73,7 +73,8 @@ const MENUS = {
 function Shell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { data: me } = useGetIdentity<{ role: string }>();
+  const { data: me } = useGetIdentity<{ username: string; role: string }>();
+  const { mutate: logout } = useLogout();
   const portal = pathname.startsWith("/provider") ? "provider" : "org";
 
   return (
@@ -87,6 +88,7 @@ function Shell() {
         : [])] }}
       menuItemRender={(item, dom) => <Link to={item.path!}>{dom}</Link>}
       actionsRender={() => [
+        <Space key="identity" size={8}><span>{me?.username ?? ""}</span><Button type="text" onClick={() => logout()}>خروج</Button></Space>,
         <Segmented key="portal" value={portal}
           options={[{ label: "سازمان", value: "org" }, { label: "ارزیاب", value: "provider" }]}
           onChange={(value) => navigate(value === "org" ? "/org/projects" : "/provider")} />,
