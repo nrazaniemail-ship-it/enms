@@ -31,8 +31,8 @@ test("portal login forces temporary-password rotation before showing workspace",
   await page.getByRole("button", { name: "ورود" }).click();
   await expect(page.getByText("تغییر اجباری رمز عبور")).toBeVisible();
   await page.getByLabel("رمز فعلی").fill("1567");
-  await page.getByLabel("رمز جدید").fill("a-strong-new-password");
-  await page.getByLabel("تکرار رمز جدید").fill("a-strong-new-password");
+  await page.getByLabel("رمز جدید", { exact: true }).fill("a-strong-new-password");
+  await page.getByLabel("تکرار رمز جدید", { exact: true }).fill("a-strong-new-password");
   await page.getByRole("button", { name: "ثبت رمز جدید" }).click();
   await expect(page.getByText("ورود به مرکز انرژی")).toBeVisible();
 });
