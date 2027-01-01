@@ -1,11 +1,36 @@
 """Runtime configuration, read from environment (prefix EMP_)."""
 from functools import lru_cache
+from urllib.parse import urlsplit
 
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="EMP_", env_file=".env", extra="ignore")
+
+
+    @field_validator("cookie_samesite")
+    @classmethod
+    def normalize_cookie_samesite(cls, value: str) -> str:
+        normalized = value.strip().lower()
+        if normalized not in {"lax", "strict", "none"}:
+            raise ValueError("EMP_COOKIE_SAMESITE must be lax, strict, or none")
+        return normalized
+
+    @model_validator(mode="after")
+    def validate_browser_security(self):
+        if self.cookie_samesite == "none" and not self.cookie_secure:
+            raise ValueError("SameSite=None cookies require EMP_COOKIE_SECURE=true")
+        origins = [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        if "*" in origins:
+            raise ValueError("credentialed CORS cannot use wildcard origins")
+        for origin in origins:
+            parsed = urlsplit(origin)
+            if (parsed.scheme not in {"http", "https"} or not parsed.netloc
+                    or parsed.path or parsed.query or parsed.fragment or parsed.username or parsed.password):
+                raise ValueError(f"invalid CORS origin: {origin}")
+        return self
 
     # Provisional security policy: pending product-owner approval.
     session_hours: int = 8
