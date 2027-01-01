@@ -176,7 +176,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
         } : u));
       }
       onClose();
-      toast.success("پروفایل ذخیره شد.");
+      toast.success("پروفایل ذخیره شد. رمز اولیه ورود ۱۵۶۷ است و تغییر آن در نخستین ورود اجباری خواهد بود.");
       onSaved();
     } catch (error) {
       if (error && typeof error === "object" && "errorFields" in error) return;
@@ -201,7 +201,7 @@ function UserFormModal({ portal, target, onClose, onSaved }: {
     {holder}
     <Form form={form} layout="vertical" requiredMark={false}>
       <Form.Item name="name" label="نام و نام خانوادگی" rules={[{ required: true, message: "نام را وارد کنید." }]}><Input maxLength={120} /></Form.Item>
-      <Form.Item name="email" label="ایمیل (نام کاربری ورود)" rules={[{ required: true, type: "email", message: "ایمیل معتبر وارد کنید." }]}><Input dir="ltr" /></Form.Item>
+      <Form.Item name="email" label="ایمیل (نام کاربری ورود)" rules={[{ required: true, type: "email", message: "ایمیل معتبر وارد کنید." }]}><Input dir="ltr" disabled={!!(target && target !== "new" && target.authUserId)} /></Form.Item>
       <Form.Item name="phone" label="تلفن همراه"><Input dir="ltr" /></Form.Item>
       <Form.Item name="nationalId" label="کد ملی" extra="فعلاً فقط در حافظه محلی مرورگر ذخیره می‌شود؛ تا اتصال مخزن امن، اطلاعات واقعی حساس وارد نکنید." rules={[{ pattern: /^\d{10}$/, message: "کد ملی باید ۱۰ رقم باشد." }]}><Input dir="ltr" maxLength={10} inputMode="numeric" /></Form.Item>
       <Form.Item name="role" label={center ? "نقش اصلی" : "وظیفه (جایگاه)"} rules={[{ required: true }]}>
@@ -248,7 +248,8 @@ export function UsersPage({ portal = "club" }: { portal?: Portal }) {
       const response = await api("/v1/users/password/reset-all", { method: "POST" });
       if (!response.ok) throw new Error("بازنشانی رمز کاربران این محیط انجام نشد.");
       const result = await response.json() as { reset_count: number };
-      toast.success("رمز موقت برای " + result.reset_count + " حساب صادر شد؛ تغییر رمز در ورود بعدی اجباری است.");
+      toast.success("رمز موقت برای " + result.reset_count + " حساب صادر شد؛ برای ورود مجدد از رمز ۱۵۶۷ استفاده کنید.");
+      navigate("/");
     } catch (error) { toast.error(error instanceof Error ? error.message : "عملیات ناموفق بود."); }
   };
   return <div>
