@@ -93,7 +93,7 @@ def test_jalali_known_dates():
 
 def test_pack_lists_non_routine_events_and_flags_self_approval_and_pending(client):  # noqa: F811
     b = client.post("/v1/enpi/boundaries", headers=ANA, data={"code": "M", "name": "m", "carriers": "gas"}).json()["id"]
-    pid = client.post("/v1/projects", headers=ANA, json={"name": "Pack events", "standard": "iso-50006", "goal": "implementation"}).json()["id"]
+    pid = client.post("/v1/projects", headers=ANA, json={"name": "Pack events", "standard": "iso-50006", "supply_chain_position": "steelmaking", "goal": "implementation"}).json()["id"]
     ev = lambda note: client.post("/v1/enpi/events", headers=ANA, json={"boundary_id": b, "kind": "outage", "start_date": "2026-02-01",  # noqa: E731
                                                                          "end_date": "2026-02-03", "handling": "exclude", "note": note}).json()["id"]
     good, selfie, pending = ev("Refractory repair, approved."), ev("Self approved outage <b>x</b>."), ev("Waiting for a second person.")
