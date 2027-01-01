@@ -8,7 +8,7 @@ const csrf = () => document.cookie.match(/(?:^|; )nemo_csrf=([^;]+)/)?.[1] ?? ""
 export function api(path: string, init: RequestInit = {}) {
   const headers = new Headers(init.headers);
   if (init.method && init.method !== "GET") headers.set("X-CSRF-Token", csrf());
-  if (path.startsWith("/v1/")) return localFirstFetch(path, init);
+  if (/^\/v1\/(standards|projects|daily-energy)(\/|$)/.test(path) || path === "/v1/enpi/boundaries" || path === "/v1/policy") return localFirstFetch(path, init);
   return fetch(`${API_BASE_URL}${path}`, { ...init, headers, credentials: "include" });
 }
 
