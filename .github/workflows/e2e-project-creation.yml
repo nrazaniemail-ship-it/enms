@@ -4,12 +4,14 @@ on:
   pull_request:
     paths:
       - "frontend/**"
+      - "backend/**"
       - "e2e/**"
       - ".github/workflows/e2e-project-creation.yml"
   push:
-    branches: [fix/project-standard-target-options, feat/local-first-energy-workspaces]
+    branches: [fix/project-standard-target-options, feat/local-first-energy-workspaces, feat/portal-authentication-backend, feat/advanced-portal-security]
     paths:
       - "frontend/**"
+      - "backend/**"
       - "e2e/**"
       - ".github/workflows/e2e-project-creation.yml"
 

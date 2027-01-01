@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { mockPortalSession } from "./auth-helpers";
+
+test.beforeEach(async ({ page }) => { await mockPortalSession(page); });
 
 test("local-first daily energy lifecycle validates meters, shifts, readings and alerts", async ({ page }) => {
   await page.goto("org/projects");

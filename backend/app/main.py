@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.api import bills, enpi, daily_energy
@@ -14,6 +15,15 @@ from app.logging_setup import setup_logging
 
 setup_logging(get_settings().log_level)
 app = FastAPI(title="Nemo — Energy Management Platform", version=__version__)
+_cors_origins = [origin.strip() for origin in get_settings().cors_origins.split(",") if origin.strip()]
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-CSRF-Token"],
+    )
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(policy_router)
