@@ -193,6 +193,37 @@ def logout_all(request: Request, response: Response, ctx: Ctx = Depends(current)
     _end(db, request, response, ctx, "logout_all")
 
 
+@router.post("/session/rotate")
+def rotate_session(request: Request, response: Response, ctx: Ctx = Depends(current),
+                   db: Session = Depends(get_session)):
+    old = ctx.session
+    if old.purpose != "standard" or not old.family_id:
+        raise HTTPException(403, "restricted sessions cannot be rotated")
+    now = utcnow()
+    if old.expires_at <= now:
+        raise HTTPException(401, "session expired")
+    token = secrets.token_urlsafe(32)
+    csrf = sha("nemo-csrf:" + token)
+    replacement = AuthSession(
+        user_id=old.user_id, tenant_id=old.tenant_id, portal=old.portal,
+        token_hash=sha(token), csrf_hash=sha(csrf), expires_at=old.expires_at,
+        last_seen_at=now, last_ip=request.client.host if request.client else None,
+        family_id=old.family_id, purpose="standard",
+    )
+    db.add(replacement)
+    db.flush()
+    old.revoked_at, old.replaced_by_id = now, replacement.id
+    _event(db, request, "session_rotated", ctx.user.id,
+           portal=old.portal, tenant_id=old.tenant_id)
+    db.commit()
+    ttl = max(1, int((replacement.expires_at - now).total_seconds()))
+    cfg = get_settings()
+    opts = dict(max_age=ttl, secure=cfg.cookie_secure, samesite=cfg.cookie_samesite)
+    response.set_cookie(COOKIE, token, httponly=True, **opts)
+    response.set_cookie(CSRF_COOKIE, csrf, **opts)
+    return {"expires_in_seconds": ttl, "csrf_token": csrf}
+
+
 @router.post("/password/change", status_code=204)
 def change(body: Change, request: Request, response: Response, ctx: Ctx = Depends(current),
            db: Session = Depends(get_session)):
