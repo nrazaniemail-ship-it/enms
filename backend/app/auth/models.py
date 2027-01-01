@@ -71,7 +71,7 @@ class AuthSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
     family_id: Mapped[str | None] = mapped_column(String(36), index=True)
     purpose: Mapped[str] = mapped_column(String(24), default="standard")
-    replaced_by_id: Mapped[int | None] = mapped_column(ForeignKey("auth_session.id"))
+    replaced_by_id: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class AuthOutbox(Base):
