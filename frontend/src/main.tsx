@@ -1,10 +1,11 @@
-import { unstableSetRender, ConfigProvider, Result, Segmented, Button, Card, Flex } from "antd";
+import { unstableSetRender, ConfigProvider, Result, Segmented, Button, Card, Flex, theme } from "antd";
 import { AppstoreOutlined, AuditOutlined, BarChartOutlined, BookOutlined, CloudUploadOutlined, DashboardOutlined, DatabaseOutlined, FileTextOutlined, FundOutlined, ProjectOutlined, SafetyCertificateOutlined, SettingOutlined, TeamOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { ProLayout } from "@ant-design/pro-components";
 import { Refine } from "@refinedev/core";
 import routerProvider from "@refinedev/react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { createRoot, type Root } from "react-dom/client";
+import { useEffect, useState } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import faIR from "antd/locale/fa_IR";
 import { authProvider } from "./auth";
@@ -113,9 +114,22 @@ function Shell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const portal = pathname.startsWith("/center") || pathname.startsWith("/provider") ? "provider" : "org";
+  const readPortalPreferences = () => {
+    try { return JSON.parse(localStorage.getItem(portal === "provider" ? "nemo:center:settings" : "nemo:club:settings") ?? "{}") as { startCollapsed?: boolean; theme?: string; fontSize?: number }; }
+    catch { return {}; }
+  };
+  const [collapsed, setCollapsed] = useState(() => Boolean(readPortalPreferences().startCollapsed));
+  const preferences = readPortalPreferences();
+  useEffect(() => { setCollapsed(Boolean(readPortalPreferences().startCollapsed)); }, [portal]);
 
   return (
+    <ConfigProvider theme={{
+      algorithm: preferences.theme === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm,
+      token: { fontSize: preferences.fontSize ?? 14 },
+    }}>
     <ProLayout
+      collapsed={collapsed}
+      onCollapse={setCollapsed}
       title="نمو"
       logo={<img src={`${import.meta.env.BASE_URL}nemo-logo.png`} alt="نمو" style={{ width: 42, height: 42, objectFit: "contain" }} />}
       layout="mix"
@@ -156,6 +170,7 @@ function Shell() {
         <Route path="*" element={<Navigate to="/org/dashboard" replace />} />
       </Routes>
     </ProLayout>
+    </ConfigProvider>
   );
 }
 
