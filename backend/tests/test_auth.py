@@ -114,11 +114,11 @@ def test_portal_bulk_reset_is_tenant_and_portal_scoped(auth):
     from app.auth.models import AuthSession
 
     db = next(app.dependency_overrides[get_session]())
-    admin_user = User(username="club-admin", password_hash=core.hasher.hash(PW))
-    club_user = User(username="club-member", password_hash=core.hasher.hash(PW))
-    center_user = User(username="center-member", password_hash=core.hasher.hash(PW))
-    other_tenant_user = User(username="other-club-member", password_hash=core.hasher.hash(PW))
-    dual_portal_user = User(username="dual-portal-member", password_hash=core.hasher.hash(PW))
+    admin_user = User(username="club-admin", email="club-admin@example.test", password_hash=core.hasher.hash(PW))
+    club_user = User(username="club-member", email="club-member@example.test", password_hash=core.hasher.hash(PW))
+    center_user = User(username="center-member", email="center-member@example.test", password_hash=core.hasher.hash(PW))
+    other_tenant_user = User(username="other-club-member", email="other-club-member@example.test", password_hash=core.hasher.hash(PW))
+    dual_portal_user = User(username="dual-portal-member", email="dual-portal-member@example.test", password_hash=core.hasher.hash(PW))
     db.add_all([admin_user, club_user, center_user, other_tenant_user, dual_portal_user])
     db.flush()
     db.add_all([
@@ -143,8 +143,8 @@ def test_portal_bulk_reset_is_tenant_and_portal_scoped(auth):
     result = auth.post("/v1/users/password/reset-all", headers=csrf(auth))
     assert result.status_code == 200
     assert result.json()["reset_count"] == 3
-    grants = result.json()["recovery_grants"]
-    assert len(grants) == 3 and all(len(item["recovery_token"]) >= 40 for item in grants)
+    assert result.json()["recovery_emails_queued"] == 3
+    assert "recovery_grants" not in result.json() and "recovery_token" not in result.text
 
     db.expire_all()
     for user_id in (admin_user.id, club_user.id):
@@ -177,12 +177,18 @@ def test_new_portal_user_gets_single_use_activation_grant(auth):
     db.commit()
 
     assert auth.post("/v1/auth/login", json={"username": "center-admin", "password": PW, "portal": "center"}).status_code == 200
-    created = auth.post("/v1/users", json={"username": "new-assessor", "role": "assessor"}, headers=csrf(auth))
+    created = auth.post("/v1/users", json={"username": "new-assessor", "email": "new-assessor@example.test", "role": "assessor"}, headers=csrf(auth))
     assert created.status_code == 201
     assert created.json()["portal"] == "center"
-    assert created.json()["must_change_password"] is False
-    activation = created.json()["recovery_token"]
-    assert len(activation) >= 40
+    assert created.json()["must_change_password"] is True
+    assert "recovery_token" not in created.json()
+    from app.auth.models import AuthOutbox
+    from app.auth.outbox import decrypt_outbox_payload
+    from urllib.parse import urlparse, parse_qs
+    outbox = db.scalar(select(AuthOutbox).where(AuthOutbox.recipient == "new-assessor@example.test"))
+    assert outbox is not None and "token" not in outbox.payload_encrypted
+    link = decrypt_outbox_payload(outbox)["text"].splitlines()[2]
+    activation = parse_qs(urlparse(link).query)["token"][0]
     assert auth.post("/v1/auth/recovery/redeem", json={"token": activation, "new_password": "new-assessor-strong-password"}).status_code == 204
 
     auth.cookies.clear()
@@ -238,3 +244,63 @@ def test_login_requires_json_and_throttles_ip_failures(auth):
         assert limited.status_code == 429
     finally:
         settings.ip_max_failures = original_limit
+
+def test_session_rotation_replay_revokes_entire_family(auth):
+    from app.auth.models import AuthSession, SecurityEvent
+    assert login(auth).status_code == 200
+    old_token = auth.cookies["nemo_session"]
+    rotated = auth.post("/v1/auth/session/rotate", headers=csrf(auth))
+    assert rotated.status_code == 200
+    new_token = auth.cookies["nemo_session"]
+    assert new_token != old_token
+    db = next(app.dependency_overrides[get_session]())
+    old = db.scalar(select(AuthSession).where(AuthSession.token_hash == core.sha(old_token)))
+    new = db.scalar(select(AuthSession).where(AuthSession.token_hash == core.sha(new_token)))
+    assert old.replaced_by_id == new.id and old.family_id == new.family_id
+    auth.cookies.set("nemo_session", old_token)
+    assert auth.get("/v1/auth/me").status_code == 401
+    auth.cookies.set("nemo_session", new_token)
+    assert auth.get("/v1/auth/me").status_code == 401
+    assert db.scalar(select(SecurityEvent).where(SecurityEvent.kind == "session_replay")) is not None
+
+
+def test_password_change_session_is_ten_minutes_and_restricted(auth):
+    from datetime import timedelta
+    from app.auth.models import AuthSession
+    db = next(app.dependency_overrides[get_session]())
+    user = User(username="limited-temp", password_hash=core.hasher.hash("temporary-password"),
+                must_change_password=True)
+    db.add(user)
+    db.flush()
+    db.add(Membership(user_id=user.id, tenant_id=777, role="energy_manager", portal="club"))
+    db.commit()
+    response = auth.post("/v1/auth/login", json={"username": "limited-temp", "password": "temporary-password", "portal": "club"})
+    assert response.status_code == 200
+    session = db.scalar(select(AuthSession).where(AuthSession.user_id == user.id))
+    assert session.purpose == "password_change"
+    assert session.expires_at - session.created_at == timedelta(minutes=10)
+    assert auth.post("/v1/auth/session/rotate", headers=csrf(auth)).status_code == 403
+    assert auth.post("/v1/auth/mfa/enroll/start", json={"current_password": "temporary-password"}, headers=csrf(auth)).status_code == 403
+    changed = auth.post("/v1/auth/password/change",
+        json={"current_password": "temporary-password", "new_password": "strong-password-for-account"},
+        headers=csrf(auth))
+    assert changed.status_code == 204
+
+
+def test_recovery_request_is_non_enumerating_and_token_not_returned(auth):
+    from app.auth.models import AuthOutbox
+    user = User(username="recover-me", email="recover-me@example.test", password_hash=core.hasher.hash(PW))
+    db = next(app.dependency_overrides[get_session]())
+    db.add(user)
+    db.flush()
+    db.add(Membership(user_id=user.id, tenant_id=88, role="operator", portal="club"))
+    db.commit()
+    known = auth.post("/v1/auth/recovery/request", json={"identifier": "recover-me"})
+    unknown = auth.post("/v1/auth/recovery/request", json={"identifier": "no-such-user"})
+    assert known.status_code == unknown.status_code == 200
+    assert known.json() == unknown.json()
+    assert "token" not in known.text
+    row = db.scalar(select(AuthOutbox).where(AuthOutbox.recipient == "recover-me@example.test"))
+    assert row is not None and row.status == "pending"
+
+
