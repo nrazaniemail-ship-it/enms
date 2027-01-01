@@ -9,6 +9,7 @@ import { SettingsPage } from "./SettingsPage";
 import { ROLES } from "./UsersPage";
 import { PageHeading } from "./PageHeading";
 import { LocalBackupPanel } from "./LocalBackupPanel";
+import { PortalSecurityPanel } from "./PortalSecurityPanel";
 
 type Portal = "center" | "club";
 type Preferences = {
@@ -173,6 +174,7 @@ function ReportHeaderTab({ value, update }: { value: Preferences; update: (v: Pr
 
 function SecurityTab({ portal }: { portal: Portal }) {
   return <Space direction="vertical" size={16} style={{ width: "100%" }}>
+    <PortalSecurityPanel />
     <SettingsPage />
     <LocalBackupPanel portal={portal} />
     <Alert type="warning" showIcon message="پشتیبان‌گیری از داده‌های عملیاتی"
