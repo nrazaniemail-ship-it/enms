@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Col, DatePicker, Divider, Form, Input, InputNumber, Row, Select, Space, Table, Tabs, Tag, Typography, message } from "antd";
+import { Alert, Button, Card, Col, Divider, Form, Input, InputNumber, Row, Select, Space, Table, Tabs, Tag, Typography, message } from "antd";
 import { PageContainer } from "@ant-design/pro-components";
 import { api } from "./api";
 
@@ -46,6 +46,8 @@ export function DailyEnergyPage(){
        <Col xs={24} md={5}><Form.Item name="name" label="نام کنتور" rules={[{required:true}]}><Input/></Form.Item></Col>
        <Col xs={24} md={4}><Form.Item name="carrier" label="حامل انرژی" rules={[{required:true}]}><Select options={["electricity","natural_gas","diesel","coal","steam","compressed_air","oxygen","other"].map(v=>({value:v,label:v}))}/></Form.Item></Col>
        <Col xs={24} md={4}><Form.Item name="unit" label="واحد" rules={[{required:true}]}><Select options={["kWh","MWh","Nm3","m3","GJ","ton","kg"].map(v=>({value:v,label:v}))}/></Form.Item></Col>
+       <Col xs={12} md={4}><Form.Item name="min_daily_value" label="حد پایین (اختیاری)"><InputNumber min={0} style={{width:"100%"}}/></Form.Item></Col>
+       <Col xs={12} md={4}><Form.Item name="max_daily_value" label="حد بالای هشدار"><InputNumber min={0} style={{width:"100%"}}/></Form.Item></Col>
       </Row><Button type="primary" htmlType="submit" loading={busy}>ثبت کنتور</Button>
      </Form>
     </Card>
