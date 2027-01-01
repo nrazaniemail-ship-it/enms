@@ -6,6 +6,7 @@ test("new project selects ISO 50001 and displays the created project", async ({ 
     id: number;
     name: string;
     standard: string;
+    supply_chain_position: string;
     edition: string;
     goal: string;
     target_date: string | null;
@@ -49,7 +50,7 @@ test("new project selects ISO 50001 and displays the created project", async ({ 
     }
     if (route.request().method() === "POST") {
       const payload = route.request().postDataJSON() as {
-        name: string; standard: string; goal: string; target_date: string | null;
+        name: string; standard: string; supply_chain_position: string; goal: string; target_date: string | null;
       };
       submittedStandard = payload.standard;
       const project = {
@@ -84,12 +85,17 @@ test("new project selects ISO 50001 and displays the created project", async ({ 
   await standard.click();
   await page.getByText("ISO 50001 — ISO 50001:2018 + Amd 1:2024 · بسته تفصیلی", { exact: true }).click();
 
+  const chain = dialog.getByRole("combobox").nth(1);
+  await chain.click();
+  await page.getByText("فولادسازی (واحد ترکیبی/نامشخص)", { exact: true }).click();
+
   await dialog.getByRole("button", { name: "تایید" }).click();
 
   await expect(page.getByText("پروژه ساخته شد")).toBeVisible();
   await expect(page.getByRole("row", { name: new RegExp(name) })).toBeVisible();
   await expect(page.getByText("ISO 50001").last()).toBeVisible();
   expect(submittedStandard).toBe("iso-50001");
+  expect(created[0].supply_chain_position).toBe("steelmaking");
   expect(created).toHaveLength(1);
   expect(created[0].standard).toBe("iso-50001");
   expect(created[0].goal).toBe("implementation");

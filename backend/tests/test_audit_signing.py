@@ -37,7 +37,7 @@ def use_key(monkeypatch, key_b64=None, old=""):
 
 
 def make_pack(c):
-    pid = c.post("/v1/projects", headers=ANA, json={"name": "Pack test", "standard": "iso-50006", "goal": "implementation"}).json()["id"]
+    pid = c.post("/v1/projects", headers=ANA, json={"name": "Pack test", "standard": "iso-50006", "supply_chain_position": "steelmaking", "goal": "implementation"}).json()["id"]
     r = c.post(f"/v1/projects/{pid}/audit-packs", headers=ANA)
     assert r.status_code == 201
     return pid, r.json()

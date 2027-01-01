@@ -9,7 +9,25 @@ import { api } from "./api";
 export type Standard = { slug: string; code: string; edition: string; title_fa: string; status: string; kind: string;
   certifiable: boolean; verified: boolean; verified_on: string | null; source: string; role_fa: string; path_available: boolean;
   path_level?: "detailed" | "starter" | "unavailable" };
-type Row = { id: number; name: string; standard: string; edition: string; goal: string; target_date: string | null; progress: { done: number; total: number } };
+type Row = { id: number; name: string; standard: string; edition: string; supply_chain_position: string | null; goal: string; target_date: string | null; progress: { done: number; total: number } };
+const STEEL_CHAIN_OPTIONS = [
+  ["iron_ore_mining", "استخراج سنگ‌آهن"], ["beneficiation", "خردایش و فرآوری سنگ‌آهن"],
+  ["concentrate", "تولید کنسانتره"], ["pelletizing", "گندله‌سازی"], ["sintering", "آگلومراسیون"],
+  ["coking", "کک‌سازی و کک‌متالورژی"], ["blast_furnace", "آهن‌سازی کوره بلند"],
+  ["direct_reduction", "احیای مستقیم (گازمحور/زغال‌محور)"], ["steelmaking", "فولادسازی (واحد ترکیبی/نامشخص)"], ["eaf", "فولادسازی کوره قوس الکتریکی"],
+  ["bof", "فولادسازی کنورتور اکسیژنی"], ["secondary_metallurgy", "متالورژی ثانویه و پالایش فولاد"],
+  ["continuous_casting", "ریخته‌گری مداوم"], ["hot_strip_mill", "نورد گرم تختال و کلاف"],
+  ["plate_mill", "نورد ورق عریض و سنگین"], ["bar_rod_mill", "نورد میلگرد و مفتول"],
+  ["section_mill", "نورد مقاطع"], ["cold_rolling", "نورد سرد و اسیدشویی"],
+  ["galvanizing", "گالوانیزه"], ["color_coating", "رنگی و پوشش‌دهی ورق"],
+  ["pipe_tube", "لوله و پروفیل"], ["wire_drawing", "کشش مفتول و محصولات سیمی"],
+  ["finishing", "تکمیل، عملیات حرارتی و بسته‌بندی"], ["steel_service_center", "مرکز خدمات و برشکاری فولاد"],
+  ["scrap_processing", "جمع‌آوری و فرآوری قراضه"], ["recycling", "بازیافت فولاد"],
+  ["industrial_gases", "تولید و تأمین گازهای صنعتی"], ["power_plant", "نیروگاه و تولید برق"],
+  ["lime_refractories", "آهک، نسوز و مواد کمکی"], ["utilities", "تأسیسات و یوتیلیتی"],
+  ["other", "سایر فعالیت‌های زنجیره فولاد"],
+] as const;
+const CHAIN_LABEL = Object.fromEntries(STEEL_CHAIN_OPTIONS) as Record<string, string>;
 
 export function ProjectsPage() {
   const [searchParams] = useSearchParams();
@@ -49,7 +67,7 @@ export function ProjectsPage() {
       {standardsError && <Alert type="error" showIcon message={standardsError} style={{ marginBottom: 16 }} />}
       <ProTable<Row> rowKey="id" dataSource={projectsResult.data ?? []} loading={projectsQuery.isLoading} search={{ labelWidth: "auto" }} options={false} pagination={{ pageSize: 10, showSizeChanger: true }} scroll={{ x: true }}
         toolBarRender={() => [
-          <ModalForm<{ name: string; standard: string; goal: string; target_date?: string }> key="new" title="پروژهٔ جدید"
+          <ModalForm<{ name: string; standard: string; supply_chain_position: string; goal: string; target_date?: string }> key="new" title="پروژهٔ جدید"
             trigger={<Button type="primary" icon={<PlusOutlined />}>پروژهٔ جدید</Button>} modalProps={{ destroyOnClose: true }}
             initialValues={{ goal: "implementation", standard: searchParams.get("standard") ?? undefined }}
             onFinish={async (v) => {
@@ -78,6 +96,7 @@ export function ProjectsPage() {
               fieldProps={{ onChange: (v: string) => setSlug(v), showSearch: true, optionFilterProp: "label", loading: standardsLoading }}
               options={stds.map((s) => ({ value: s.slug, disabled: !s.path_available,
                 label: `${s.code} — ${s.edition}${s.path_level === "starter" ? " · بسته آغازین" : s.path_level === "detailed" ? " · بسته تفصیلی" : s.path_available ? " · بسته اجرایی" : " · بدون مسیر اجرایی"}` }))} />
+            <ProFormSelect name="supply_chain_position" label="جایگاه در زنجیره تأمین" rules={[{ required: true, message: "جایگاه فعالیت را انتخاب کنید" }]} fieldProps={{ showSearch: true, optionFilterProp: "label" }} options={STEEL_CHAIN_OPTIONS.map(([value, label]) => ({ value, label }))} />
             <ProFormSelect name="goal" label="هدف" rules={[{ required: true }]}
               extra={chosen && !chosen.certifiable ? "این استاندارد گواهی‌پذیر نیست؛ فقط پیاده‌سازی." : undefined}
               options={[{ value: "implementation", label: "پیاده‌سازی" },
@@ -90,6 +109,7 @@ export function ProjectsPage() {
           { title: "استاندارد هدف", dataIndex: "standard", valueType: "select",
             valueEnum: Object.fromEntries(stds.map((s) => [s.slug, { text: s.code }])),
             render: (_, r) => <span dir="ltr" title={r.edition}>{standardName(r.standard)}</span> },
+          { title: "جایگاه در زنجیره تأمین", dataIndex: "supply_chain_position", render: (_, r) => CHAIN_LABEL[r.supply_chain_position ?? ""] ?? "—" },
           { title: "هدف", dataIndex: "goal", render: (_, r) => <Tag>{r.goal === "certification" ? "گواهینامه" : "پیاده‌سازی"}</Tag> },
           { title: "پیشرفت فعالیت‌ها", render: (_, r) => <Progress style={{ minWidth: 140 }}
             percent={r.progress.total ? Math.round((100 * r.progress.done) / r.progress.total) : 0}

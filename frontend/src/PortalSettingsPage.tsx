@@ -4,7 +4,7 @@ import {
   Space, Switch, Table, Tabs, Tag, Typography, Upload, message,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { DownloadOutlined, UploadOutlined } from "@ant-design/icons";
+import { UploadOutlined } from "@ant-design/icons";
 import { SettingsPage } from "./SettingsPage";
 import { ROLES } from "./UsersPage";
 import { PageHeading } from "./PageHeading";
@@ -21,11 +21,25 @@ type Preferences = {
   reportSubtitle: string;
   footer: string;
   logo?: string;
+  logo2?: string;
+  palette?: string; fontFamily?: string; showBook?: boolean; showGuide?: boolean;
+  floatingSide?: "left" | "right"; menuLayout?: "side" | "top"; dashboardStyle?: "cards" | "compact" | "analytics";
+  reportTemplate?: string; reportColor?: string; paperSize?: string; orientation?: string;
+  marginTop?: number; marginRight?: number; marginBottom?: number; marginLeft?: number;
+  headingFont?: string; subheadingFont?: string; bodyFont?: string;
+  headingSize?: number; subheadingSize?: number; bodySize?: number; tableSize?: number; lineSpacing?: number;
+  pageNumber?: string; pageNumberPosition?: string; dateInHeader?: boolean;
 };
 const defaults: Preferences = {
   theme: "light", fontSize: 14, density: "comfortable", menuSide: "right",
   startCollapsed: false, company: "", reportTitle: "گزارش مدیریت انرژی",
   reportSubtitle: "", footer: "نمو | سامانه مدیریت انرژی", logo: "",
+  palette: "#1677ff", fontFamily: "Tahoma", showBook: false, showGuide: false, floatingSide: "left",
+  menuLayout: "side", dashboardStyle: "cards", reportTemplate: "classic", reportColor: "#1f3a8a",
+  paperSize: "A4", orientation: "portrait", marginTop: 2.5, marginRight: 3.5, marginBottom: 1.2, marginLeft: 2.5,
+  headingFont: "Tahoma", subheadingFont: "Tahoma", bodyFont: "Tahoma",
+  headingSize: 14, subheadingSize: 12.5, bodySize: 11, tableSize: 10, lineSpacing: 0.9,
+  pageNumber: "total", pageNumberPosition: "center", dateInHeader: true,
 };
 const keyOf = (portal: Portal) => `nemo:${portal}:settings`;
 function readSettings(portal: Portal): Preferences {
@@ -34,13 +48,7 @@ function readSettings(portal: Portal): Preferences {
 }
 function saveSettings(portal: Portal, value: Preferences) {
   localStorage.setItem(keyOf(portal), JSON.stringify(value));
-}
-function downloadSettings(portal: Portal, value: Preferences) {
-  const blob = new Blob([JSON.stringify({ schema: "nemo-portal-settings-v1", portal, settings: value }, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url; a.download = `nemo-${portal}-settings.json`; a.click();
-  URL.revokeObjectURL(url);
+  window.dispatchEvent(new Event("nemo-settings-changed"));
 }
 const roleRows = [
   { role: "admin", read: true, write: true, approve: true, note: "مدیریت سامانه و سیاست‌های سازمان" },
@@ -72,7 +80,22 @@ function AppearanceTab({ portal, value, update }: { portal: Portal; value: Prefe
         <Switch checked={value.startCollapsed} onChange={(v) => set("startCollapsed", v)} checkedChildren="شروع جمع‌شده" unCheckedChildren="شروع باز" />
       </Space>
       <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>در حالت جمع‌شده، نشان تصویری مرکز انرژی و باشگاه انرژی در کنار عنوان‌های منو باقی می‌ماند.</Typography.Paragraph>
-      <Button type="primary" onClick={() => window.location.reload()}>اعمال پوسته و چیدمان</Button>
+      <Divider />
+      <Typography.Text>رنگ اصلی محیط</Typography.Text>
+      <Radio.Group value={value.palette ?? "#1677ff"} onChange={(e) => set("palette", e.target.value)} optionType="button"
+        options={[{value:"#1677ff",label:"آبی"},{value:"#2f855a",label:"سبز"},{value:"#d4a843",label:"طلایی"},{value:"#9b7bff",label:"بنفش"},{value:"#607d8b",label:"گرافیت"}]} />
+      <Typography.Text>قلم برنامه</Typography.Text>
+      <Select value={value.fontFamily ?? "Tahoma"} onChange={(v)=>set("fontFamily",v)} style={{display:"block",width:"100%"}}
+        options={["Tahoma","Vazirmatn","Arial","B Nazanin","B Roya","Noto Sans Arabic"].map(x=>({value:x,label:x}))}/>
+    </Card>
+    <Card title="دکمه‌های شناور و چیدمان داشبورد" size="small">
+      <Space direction="vertical">
+        <Switch checked={!!value.showBook} onChange={v=>set("showBook",v)}/> نمایش کتابچه راهنما
+        <Switch checked={!!value.showGuide} onChange={v=>set("showGuide",v)}/> نمایش راهنمای سریع
+        <Radio.Group value={value.floatingSide ?? "left"} onChange={e=>set("floatingSide",e.target.value)} optionType="button" options={[{value:"left",label:"چپ"},{value:"right",label:"راست"}]}/>
+        <Radio.Group value={value.menuLayout ?? "side"} onChange={e=>set("menuLayout",e.target.value)} optionType="button" options={[{value:"side",label:"منوی عمودی"},{value:"top",label:"منوی بالا"}]}/>
+        <Radio.Group value={value.dashboardStyle ?? "cards"} onChange={e=>set("dashboardStyle",e.target.value)} optionType="button" options={[{value:"cards",label:"کارت‌ها"},{value:"compact",label:"فشرده"},{value:"analytics",label:"تحلیلی"}]}/>
+      </Space>
     </Card>
   </Space>;
 }
@@ -85,8 +108,8 @@ function ReportHeaderTab({ value, update }: { value: Preferences; update: (v: Pr
     <Alert type="info" showIcon message="هویت و سربرگ خروجی‌ها"
       description="مشخصات این بخش در تنظیمات همین مرورگر ذخیره می‌شود. اتصال آن به قالب‌ساز PDF و Word در مرحله توسعه خروجی‌های گزارش انجام خواهد شد." />
     <Card size="small" title="پیش‌نمایش سربرگ">
-      <div style={{ border: "1px solid #d9d9d9", borderTop: "4px solid #2f4a63", borderRadius: 6, padding: 16, minHeight: 100, display: "flex", alignItems: "center", gap: 16 }}>
-        {value.logo && <img src={value.logo} alt="لوگوی سازمان" style={{ maxWidth: 72, maxHeight: 72, objectFit: "contain" }} />}
+      <div style={{ border: "1px solid #d9d9d9", borderTop: `4px solid ${value.reportColor ?? "#2f4a63"}`, borderRadius: 6, padding: 16, minHeight: 100, display: "flex", alignItems: "center", gap: 16 }}>
+        {value.logo && <img src={value.logo} alt="لوگوی سازمان" style={{ maxWidth: 72, maxHeight: 72, objectFit: "contain" }} />}{value.logo2 && <img src={value.logo2} alt="لوگوی دوم" style={{ maxWidth: 48, maxHeight: 48, objectFit: "contain" }} />}
         <div style={{ flex: 1, textAlign: "center" }}>
           <Typography.Title level={5} style={{ margin: 0 }}>{value.company || "نام سازمان / مرکز"}</Typography.Title>
           <Typography.Text strong>{value.reportTitle}</Typography.Text>
@@ -94,6 +117,28 @@ function ReportHeaderTab({ value, update }: { value: Preferences; update: (v: Pr
           <div><Typography.Text type="secondary">{value.footer}</Typography.Text></div>
         </div>
       </div>
+    </Card>
+    <Card size="small" title="قالب و صفحه گزارش">
+      <Row gutter={12}>
+        <Col xs={24} md={12}><Typography.Text>قالب سربرگ</Typography.Text><Select style={{width:"100%"}} value={value.reportTemplate ?? "classic"} onChange={v=>set("reportTemplate",v)} options={[{value:"classic",label:"کلاسیک"},{value:"band",label:"نوار رنگی"},{value:"center",label:"مرکزچین"},{value:"minimal",label:"مینیمال"},{value:"none",label:"بدون سربرگ"}]}/></Col>
+        <Col xs={24} md={12}><Typography.Text>رنگ سربرگ</Typography.Text><Input type="color" value={value.reportColor ?? "#1f3a8a"} onChange={e=>set("reportColor",e.target.value)}/></Col>
+        <Col xs={24} md={12}><Typography.Text>اندازه صفحه</Typography.Text><Select style={{width:"100%"}} value={value.paperSize ?? "A4"} onChange={v=>set("paperSize",v)} options={["A4","A3","A5","Letter","Legal"].map(v=>({value:v,label:v}))}/></Col>
+        <Col xs={24} md={12}><Typography.Text>جهت صفحه</Typography.Text><Radio.Group value={value.orientation ?? "portrait"} onChange={e=>set("orientation",e.target.value)} optionType="button" options={[{value:"portrait",label:"عمودی"},{value:"landscape",label:"افقی"}]}/></Col>
+        {([["marginTop","بالا"],["marginRight","راست"],["marginBottom","پایین"],["marginLeft","چپ"]] as const).map(([k,l])=><Col xs={12} md={6} key={k}><Typography.Text>حاشیه {l} (cm)</Typography.Text><InputNumber min={0.3} max={6} step={0.1} value={value[k] ?? 2.5} onChange={v=>set(k,v??2.5)} style={{width:"100%"}}/></Col>)}
+      </Row>
+    </Card>
+    <Card size="small" title="قلم و اندازه گزارش">
+      <Row gutter={12}>
+        {([["headingFont","headingSize","عنوان اصلی"],["subheadingFont","subheadingSize","عنوان فرعی"],["bodyFont","bodySize","متن"]] as const).map(([fk,sk,label])=><Col xs={24} md={8} key={fk}><Typography.Text>{label} — قلم</Typography.Text><Select style={{width:"100%"}} value={value[fk] ?? "Tahoma"} onChange={v=>set(fk,v)} options={["Tahoma","Vazirmatn","Arial","B Nazanin","B Roya"].map(v=>({value:v,label:v}))}/><Typography.Text>{label} — اندازه</Typography.Text><InputNumber min={7} max={40} value={value[sk] ?? 11} onChange={v=>set(sk,v??11)} style={{width:"100%"}}/></Col>)}
+        <Col xs={12} md={8}><Typography.Text>اندازه جدول</Typography.Text><InputNumber min={6} max={40} value={value.tableSize ?? 10} onChange={v=>set("tableSize",v??10)} style={{width:"100%"}}/></Col>
+        <Col xs={12} md={8}><Typography.Text>فاصله خطوط</Typography.Text><InputNumber min={0.7} max={2} step={0.05} value={value.lineSpacing ?? 0.9} onChange={v=>set("lineSpacing",v??0.9)} style={{width:"100%"}}/></Col>
+      </Row>
+      <Divider/>
+      <Row gutter={12}>
+        <Col xs={24} md={8}><Typography.Text>شماره‌گذاری</Typography.Text><Select style={{width:"100%"}} value={value.pageNumber ?? "total"} onChange={v=>set("pageNumber",v)} options={[{value:"none",label:"بدون شماره"},{value:"number",label:"۱"},{value:"page",label:"صفحه ۱"},{value:"total",label:"صفحه ۱ از ۱۰"}]}/></Col>
+        <Col xs={24} md={8}><Typography.Text>موقعیت شماره</Typography.Text><Select style={{width:"100%"}} value={value.pageNumberPosition ?? "center"} onChange={v=>set("pageNumberPosition",v)} options={[{value:"right",label:"راست"},{value:"center",label:"وسط"},{value:"left",label:"چپ"}]}/></Col>
+        <Col xs={24} md={8}><Typography.Text>تاریخ سربرگ</Typography.Text><Switch checked={value.dateInHeader !== false} onChange={v=>set("dateInHeader",v)}/></Col>
+      </Row>
     </Card>
     <Card size="small" title="اطلاعات هویتی">
       <Space direction="vertical" style={{ width: "100%" }}>
@@ -109,6 +154,11 @@ function ReportHeaderTab({ value, update }: { value: Preferences; update: (v: Pr
             reader.readAsDataURL(file); return false;
           }}><Button icon={<UploadOutlined />}>بارگذاری لوگو</Button></Upload>
           {value.logo && <Button danger onClick={() => set("logo", "")}>حذف لوگو</Button>}
+          <Upload accept="image/*" showUploadList={false} beforeUpload={(file) => {
+            if (file.size > 1024 * 1024) { api.error("حجم لوگو باید کمتر از یک مگابایت باشد."); return false; }
+            const reader = new FileReader(); reader.onload = () => set("logo2", String(reader.result ?? "")); reader.readAsDataURL(file); return false;
+          }}><Button icon={<UploadOutlined />}>بارگذاری لوگوی دوم</Button></Upload>
+          {value.logo2 && <Button danger onClick={() => set("logo2", "")}>حذف لوگوی دوم</Button>}
         </Space>
       </Space>
     </Card>
@@ -177,17 +227,7 @@ function AboutTab({ portal }: { portal: Portal }) {
 
 export function PortalSettingsPage({ portal }: { portal: Portal }) {
   const [value, setValue] = useState<Preferences>(() => readSettings(portal));
-  const [api, holder] = message.useMessage();
   const update = (next: Preferences) => { setValue(next); saveSettings(portal, next); };
-  const importSettings = async (file: File) => {
-    try {
-      const parsed = JSON.parse(await file.text());
-      if (parsed.schema !== "nemo-portal-settings-v1" || parsed.portal !== portal || !parsed.settings || typeof parsed.settings !== "object") throw new Error("ساختار فایل یا محیط انتخاب‌شده معتبر نیست.");
-      const next = { ...defaults, ...parsed.settings } as Preferences;
-      update(next); api.success("تنظیمات این محیط بازیابی شد.");
-    } catch (e) { api.error(e instanceof Error ? e.message : "فایل تنظیمات قابل خواندن نیست."); }
-    return false;
-  };
   const items = [
     { key: "appearance", label: "ظاهر و نمایش", children: <AppearanceTab portal={portal} value={value} update={update} /> },
     { key: "header", label: "سربرگ گزارش", children: <ReportHeaderTab value={value} update={update} /> },
@@ -197,16 +237,11 @@ export function PortalSettingsPage({ portal }: { portal: Portal }) {
     { key: "about", label: "راهنما و درباره", children: <AboutTab portal={portal} /> },
   ];
   return <div className="page-stack" style={{ padding: 24 }}>
-    {holder}
     <PageHeading
       title={portal === "center" ? "تنظیمات مرکز انرژی" : "تنظیمات باشگاه انرژی"}
       subtitle={portal === "center"
         ? "مدیریت هویت مرکز، نقش‌ها و دسترسی‌های ارزیابی"
         : "پیکربندی محیط پیاده‌سازی استانداردهای انرژی و مدیریت سازمان"}
-      extra={<Space wrap>
-        <Button icon={<DownloadOutlined />} onClick={() => { downloadSettings(portal, value); api.success("فایل تنظیمات این محیط آماده شد."); }}>پشتیبان تنظیمات</Button>
-        <Upload accept=".json,application/json" showUploadList={false} beforeUpload={importSettings}><Button icon={<UploadOutlined />}>بازیابی تنظیمات</Button></Upload>
-      </Space>}
     />
     <Card className="content-card">
       <Tabs destroyInactiveTabPane items={items} />

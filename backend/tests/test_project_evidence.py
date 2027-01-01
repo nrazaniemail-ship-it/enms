@@ -1,7 +1,7 @@
 from tests.test_enpi_import_api import H, client  # noqa: F401
 
 OTHER = {"X-Tenant-ID": "2"}
-NEW = {"name": "ISO 50006", "standard": "iso-50006", "goal": "implementation"}
+NEW = {"name": "ISO 50006", "standard": "iso-50006", "supply_chain_position": "steelmaking", "goal": "implementation"}
 DOC = {"kind": "document", "title": "Bills 2025", "reference": "DOC-12"}
 
 

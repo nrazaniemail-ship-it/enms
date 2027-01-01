@@ -176,7 +176,7 @@ def test_quality_history_and_traceable_enpi_values(client):  # noqa: F811
 
 def test_path_v3_points_at_real_tools_and_the_system_sees_the_facts(client):  # noqa: F811
     assert paths.ISO_50006["version"] == 3
-    pid = client.post("/v1/projects", headers=H, json={"name": "ISO 50006", "standard": "iso-50006", "goal": "implementation"}).json()
+    pid = client.post("/v1/projects", headers=H, json={"name": "ISO 50006", "standard": "iso-50006", "supply_chain_position": "steelmaking", "goal": "implementation"}).json()
     steps = lambda: {s["code"]: s for s in client.get(f"/v1/projects/{pid['id']}", headers=H).json()["steps"]}  # noqa: E731
     s = steps()
     assert client.get(f"/v1/projects/{pid['id']}", headers=H).json()["template_version"] == 3

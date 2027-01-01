@@ -3,7 +3,7 @@ from tests.test_api import good_bill  # noqa: F401
 from tests.test_enpi_import_api import H, client  # noqa: F401
 
 OTHER = {"X-Tenant-ID": "2"}
-NEW = {"name": "ISO 50006 کارخانه", "standard": "iso-50006", "goal": "implementation"}
+NEW = {"name": "ISO 50006 کارخانه", "standard": "iso-50006", "supply_chain_position": "direct_reduction", "goal": "implementation"}
 
 
 def test_catalog_is_consistent():
@@ -26,7 +26,7 @@ def test_catalog_is_consistent():
 
 def test_iso50001_certification_goal_adds_steps(client):  # noqa: F811
     def make(goal):
-        pid = client.post("/v1/projects", headers=H, json={"name": "پروژه ۵۰۰۰۱", "standard": "iso-50001", "goal": goal}).json()["id"]
+        pid = client.post("/v1/projects", headers=H, json={"name": "پروژه ۵۰۰۰۱", "standard": "iso-50001", "supply_chain_position": "steelmaking", "goal": goal}).json()["id"]
         return client.get(f"/v1/projects/{pid}", headers=H).json()
     assert make("implementation")["progress"]["total"] == 25
     cert = make("certification")
@@ -48,6 +48,7 @@ def test_project_rules(client):  # noqa: F811
     pid = r.json()["id"]
     d = client.get(f"/v1/projects/{pid}", headers=H).json()
     assert d["progress"] == {"done": 0, "total": 13} and d["edition"] == "ISO 50006:2023"
+    assert d["supply_chain_position"] == "direct_reduction"
     assert client.get(f"/v1/projects/{pid}", headers=OTHER).status_code == 404
     assert client.get("/v1/projects", headers=OTHER).json() == []
 
@@ -89,3 +90,11 @@ def test_standards_catalog_and_paths_are_public(client):  # noqa: F811
     assert client.get("/v1/standards/iso-50001").json()["path"]["steps"]
     assert client.get("/v1/standards/not-a-standard").status_code == 404
 
+
+
+
+def test_project_requires_valid_steel_supply_chain_position(client):  # noqa: F811
+    missing = {k: v for k, v in NEW.items() if k != "supply_chain_position"}
+    assert client.post("/v1/projects", headers=H, json=missing).status_code == 422
+    invalid = {**NEW, "supply_chain_position": "steel-ish"}
+    assert client.post("/v1/projects", headers=H, json=invalid).status_code == 422
